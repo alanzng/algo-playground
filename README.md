@@ -27,6 +27,7 @@ You control the pace: step forward and back, scrub, or press play. You can also 
 | Dynamic Programming | Longest Common Subsequence (2D DP) | O(m·n) |
 | Probability | Birthday Paradox (Hash Set)      | O(√N) expected |
 | Probability | Monty Hall                       | O(games · doors) |
+| Probability | Bloom Filter                     | O(k) per word |
 
 ## Run it
 

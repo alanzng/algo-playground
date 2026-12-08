@@ -12,9 +12,10 @@ import { houseRobber } from './houseRobber';
 import { lcs } from './lcs';
 import { birthdayParadox } from './birthdayParadox';
 import { montyHall } from './montyHall';
+import { bloomFilter } from './bloomFilter';
 
 /** Add a new algorithm here and it shows up in the sidebar and home page. */
-export const algorithms = [binarySearch, twoPointers, slidingWindow, bubbleSort, insertionSort, mergeSort, quickSort, bfsGrid, dfsIslands, houseRobber, lcs, birthdayParadox, montyHall] as Algorithm[];
+export const algorithms = [binarySearch, twoPointers, slidingWindow, bubbleSort, insertionSort, mergeSort, quickSort, bfsGrid, dfsIslands, houseRobber, lcs, birthdayParadox, montyHall, bloomFilter] as Algorithm[];
 
 export const categories = ['Searching', 'Arrays', 'Sorting', 'Graphs', 'Dynamic Programming', 'Probability'] as const;
 

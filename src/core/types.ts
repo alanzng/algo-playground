@@ -107,7 +107,38 @@ export interface DoorsView {
   theory: { stay: number; switch: number };
 }
 
-export type View = ArrayView | GridView | TableView | SlotsView | DoorsView;
+/**
+ * A Bloom filter's bit array, the word being added or checked, and the running
+ * tally of check results beside the theoretical false-positive curve.
+ */
+export interface BloomView {
+  kind: 'bloom';
+  m: number;
+  k: number;
+  /** 1 or 0 per bit, after this step. */
+  bits: number[];
+  /**
+   * Bits this step touches: being set 'active', checked and 1 'compare', the
+   * 0 that answers "no" 'dim', every bit of a false positive 'window'.
+   */
+  states: Partial<Record<number, CellState>>;
+  /** Which hashes point at each touched bit, e.g. { 5: ['h1'], 17: ['h2', 'h3'] }. */
+  labels: Partial<Record<number, string[]>>;
+  phase: 'start' | 'add' | 'check' | 'done';
+  word?: string;
+  /** The touched indexes in hash order (h1 first). */
+  indexes: number[];
+  verdict?: 'no' | 'maybe' | 'false-positive';
+  /** Distinct words added so far. */
+  added: string[];
+  tally: { no: number; maybe: number; falsePositive: number };
+  /** Theoretical false-positive rate for n = 0..N distinct words; the same array every step. */
+  curve: { n: number; p: number }[];
+  /** Distinct words added so far: where the marker sits on the curve. */
+  marker: number;
+}
+
+export type View = ArrayView | GridView | TableView | SlotsView | DoorsView | BloomView;
 
 export interface Step {
   view: View;
