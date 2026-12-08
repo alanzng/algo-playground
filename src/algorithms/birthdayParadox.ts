@@ -18,6 +18,7 @@ const SEEDS = { birthdays: '6', buckets: '31', pins: '37', ids: '19' };
 const pct = (p: number) => `${(p * 100).toFixed(1)}%`;
 const pairs = (k: number) => (k * (k - 1)) / 2;
 const fmt = (n: number) => n.toLocaleString('en-US');
+const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export const birthdayParadox: Algorithm<Input> = {
   id: 'birthday-paradox',
@@ -148,7 +149,7 @@ export const birthdayParadox: Algorithm<Input> = {
           b,
         );
         occupied.push(b);
-        push(9, `${label(b)} is taken now. With ${k} ${k === 1 ? 'person' : 'people'}, the chance of a match so far is ${pct(curve[k].p)}.`, k, k, {}, b);
+        push(9, `${capitalize(label(b))} is taken now. With ${k} ${k === 1 ? 'person' : 'people'}, the chance of a match so far is ${pct(curve[k].p)}.`, k, k, {}, b);
       } else {
         push(
           6,

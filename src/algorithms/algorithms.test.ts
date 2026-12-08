@@ -259,6 +259,11 @@ describe('birthday paradox', () => {
     expect(crossing?.caption).toMatch(/50%/);
   });
 
+  it('every caption starts with a capital letter', () => {
+    for (const slots of ['365', '1000', '10000', '65536', '50'])
+      for (const s of run(slots, '3')) expect(s.caption[0]).toBe(s.caption[0].toUpperCase());
+  });
+
   it('accepts "65,536" and "65 536"', () => {
     expect(birthdayParadox.parse({ slots: '65,536', seed: '1' }).slots).toBe(65536);
     expect(birthdayParadox.parse({ slots: '65 536', seed: '1' }).slots).toBe(65536);

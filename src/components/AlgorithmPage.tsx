@@ -5,6 +5,7 @@ import { useMediaQuery } from '../core/useMediaQuery';
 import { ArrayStage } from './ArrayStage';
 import { GridStage } from './GridStage';
 import { TableStage } from './TableStage';
+import { SlotsStage } from './SlotsStage';
 import { CodePanel } from './CodePanel';
 import { Controls } from './Controls';
 import { InputForm } from './InputForm';
@@ -78,7 +79,9 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
               <GridStage view={step.view} />
             ) : step.view.kind === 'table' ? (
               <TableStage view={step.view} />
-            ) : null}
+            ) : (
+              <SlotsStage view={step.view} />
+            )}
           </div>
 
           {/* Shown only when the code panel is not beside the stage. */}

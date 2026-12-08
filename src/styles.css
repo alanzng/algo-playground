@@ -1077,6 +1077,142 @@ kbd {
   background: var(--surface);
 }
 
+/* ---------- Slots (birthday paradox) ---------- */
+.slots-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  width: 100%;
+}
+.slots-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.slots-readout {
+  margin: 0;
+  height: 1.5em;
+  font: 600 14px/1.5 var(--font-mono);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.slots-readout.is-found {
+  color: var(--st-found);
+}
+
+/* one month per row, 31 columns, cells sized to the stage */
+.slots-calendar {
+  --cell: clamp(7px, calc((min(100cqw, 560px) - 40px) / 31 - 2px), 13px);
+  display: grid;
+  gap: 2px;
+}
+.slots-month {
+  display: grid;
+  grid-template-columns: 30px repeat(31, var(--cell));
+  gap: 2px;
+  align-items: center;
+}
+.slots-month-name {
+  font: 500 11px/1 var(--font-sans);
+  color: var(--text-muted);
+}
+.slots-grid {
+  --cell: clamp(4px, calc(min(100cqw, 300px) / var(--cols) - 1px), 14px);
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--cell));
+  gap: 1px;
+}
+.slot {
+  display: grid;
+  place-items: center;
+  width: var(--cell);
+  height: var(--cell);
+  border-radius: 2px;
+  background: var(--surface-2);
+  font: 700 calc(var(--cell) * 0.8) / 1 var(--font-sans);
+  color: var(--on-accent);
+  transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.slot--taken {
+  background: color-mix(in srgb, var(--st-sorted) 55%, var(--surface-2));
+}
+.slot--active {
+  background: var(--st-active);
+  transform: scale(1.5);
+  box-shadow: 0 0 0 1.5px var(--text);
+  position: relative;
+  z-index: 1;
+}
+.slot--found {
+  background: var(--st-found);
+  transform: scale(1.7);
+  box-shadow: 0 0 0 2px var(--text);
+  position: relative;
+  z-index: 1;
+}
+.slots-canvas {
+  width: min(256px, 70cqw);
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+  image-rendering: pixelated;
+}
+
+.slots-curve {
+  width: min(340px, 100%);
+  flex-shrink: 0;
+  overflow: visible;
+}
+.curve-axis {
+  stroke: var(--border-strong);
+}
+.curve-tick,
+.curve-axis-label {
+  fill: var(--text-muted);
+  font: 11px var(--font-sans);
+}
+.curve-half {
+  stroke: var(--st-compare);
+  stroke-dasharray: 4 3;
+}
+.curve-half-label {
+  fill: var(--st-compare);
+  font: 600 12px var(--font-sans);
+}
+.curve-ahead {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 2;
+}
+.curve-done {
+  fill: none;
+  stroke: var(--st-active);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.curve-marker {
+  fill: var(--st-active);
+  stroke: var(--text);
+  stroke-width: 2;
+}
+.curve-marker-label {
+  fill: var(--text);
+  font: 600 12px var(--font-mono);
+}
+
+/* narrow stage: curve under the slots */
+@container (max-width: 640px) {
+  .slots-stage {
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .slots-curve {
+    width: min(320px, 100%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
