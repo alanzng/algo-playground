@@ -1542,6 +1542,190 @@ kbd {
   }
 }
 
+/* ---------- Bloom filter ---------- */
+.bloom-stage {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-5);
+  width: 100%;
+}
+.bloom-main {
+  container-type: inline-size;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.bloom-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  font: 600 14px var(--font-mono);
+}
+.bloom-word {
+  margin: 0;
+  color: var(--text);
+  white-space: nowrap;
+}
+.bloom-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+}
+.bloom-chip.is-empty {
+  visibility: hidden;
+}
+.bloom-chip {
+  white-space: pre;
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.bloom-bits {
+  --cols: 8;
+  --cell: clamp(24px, calc(min(100cqw, 560px) / var(--cols) - 4px), 34px);
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--cell));
+  gap: 4px;
+}
+@container (min-width: 420px) {
+  .bloom-bits {
+    --cols: 16;
+  }
+}
+.bloom-bit {
+  display: grid;
+  grid-template-rows: 12px var(--cell) 14px;
+  justify-items: center;
+  align-items: center;
+}
+.bloom-index {
+  font: 10px var(--font-mono);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.bloom-digit {
+  display: grid;
+  place-items: center;
+  width: var(--cell);
+  height: var(--cell);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font: 600 14px var(--font-mono);
+  color: var(--text-muted);
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.bloom-bit.is-set .bloom-digit {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 10%, var(--surface-2));
+}
+.bloom-tag {
+  font: 600 10px var(--font-mono);
+  white-space: nowrap;
+  color: var(--text);
+}
+.bloom-bit.state-active .bloom-digit {
+  border: 2px solid var(--st-active);
+  background: color-mix(in srgb, var(--st-active) 25%, var(--surface-2));
+}
+.bloom-bit.state-compare .bloom-digit {
+  border: 2px solid var(--st-compare);
+  background: color-mix(in srgb, var(--st-compare) 22%, var(--surface-2));
+}
+.bloom-bit.state-dim .bloom-digit {
+  border: 2px dashed var(--text-muted);
+  background: transparent;
+}
+.bloom-bit.state-window .bloom-digit {
+  border: 2px solid var(--st-window);
+  background: color-mix(in srgb, var(--st-window) 35%, var(--surface-2));
+}
+.bloom-verdict {
+  margin: 0;
+  min-height: 1.5em;
+  font: 700 14px/1.5 var(--font-sans);
+  color: var(--text-muted);
+}
+.bloom-verdict--no {
+  color: var(--text);
+}
+.bloom-verdict--maybe {
+  color: var(--st-compare);
+}
+.bloom-verdict--false-positive {
+  color: var(--st-window);
+}
+.bloom-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(300px, 100%);
+  flex-shrink: 0;
+}
+.bloom-added-title {
+  margin: 0;
+  font: 600 12px var(--font-sans);
+  color: var(--text-muted);
+}
+.bloom-added {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 12px var(--font-mono);
+  color: var(--text-muted);
+}
+.bloom-added li.is-in {
+  color: var(--text);
+}
+.bloom-added li:not(.is-in) {
+  opacity: 0.45;
+}
+.bloom-tally {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font: 13px var(--font-sans);
+}
+.bloom-tally div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.bloom-tally dd {
+  margin: 0;
+  font: 600 13px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.bloom-tally .is-false {
+  color: var(--st-window);
+}
+.bloom-curve {
+  width: 100%;
+}
+@container (max-width: 640px) {
+  .bloom-stage {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .bloom-main {
+    flex: none;
+    width: 100%;
+  }
+}
+
 /* ---------- Command palette (⌘K) ---------- */
 .palette {
   width: min(560px, calc(100vw - 32px));
