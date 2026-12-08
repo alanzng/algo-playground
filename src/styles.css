@@ -1365,6 +1365,183 @@ kbd {
   }
 }
 
+/* ---------- Doors (Monty Hall) ---------- */
+.doors-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  width: 100%;
+}
+.doors-side {
+  container-type: inline-size;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.doors {
+  display: flex;
+  gap: var(--space-3);
+}
+.doors--grid {
+  --cell: clamp(14px, calc(min(100cqw, 300px) / var(--cols) - 3px), 26px);
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--cell));
+  gap: 3px;
+}
+.door {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm) var(--radius-sm) 2px 2px;
+  background: var(--surface-2);
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+.doors--cards .door {
+  width: clamp(64px, 20cqw, 96px);
+  height: clamp(96px, 30cqw, 140px);
+  padding: var(--space-2) var(--space-1);
+}
+.doors--grid .door {
+  width: var(--cell);
+  height: var(--cell);
+  border-width: 1px;
+  justify-content: center;
+}
+.door-num {
+  font: 700 18px var(--font-mono);
+}
+.doors--grid .door-num {
+  display: none;
+}
+.door-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font: 600 13px var(--font-sans);
+  color: var(--text-muted);
+}
+.door-peek {
+  padding: 1px 4px;
+  border: 1px dashed var(--text-muted);
+  border-radius: 4px;
+  font-size: 11px;
+  text-align: center;
+}
+.door-tag {
+  min-height: 1.3em;
+  font: 700 12px var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.door.is-open {
+  background: transparent;
+  border-style: dashed;
+}
+.door.state-dim {
+  opacity: 0.55;
+}
+.door.state-active {
+  border-color: var(--st-active);
+  background: color-mix(in srgb, var(--st-active) 22%, var(--surface-2));
+  color: var(--st-active);
+}
+.door.state-compare {
+  border-color: var(--st-compare);
+  background: color-mix(in srgb, var(--st-compare) 20%, var(--surface-2));
+  color: var(--st-compare);
+}
+.door.state-active .door-num,
+.door.state-compare .door-num {
+  color: var(--text);
+}
+.door.state-found {
+  border-style: solid;
+  border-color: var(--st-found);
+  background: color-mix(in srgb, var(--st-found) 24%, var(--surface-2));
+}
+.door.state-found .door-face {
+  color: var(--st-found);
+}
+/* in the grid, your pick and the door left closed stand out by size too */
+.doors--grid .door.state-active,
+.doors--grid .door.state-compare,
+.doors--grid .door.state-found {
+  transform: scale(1.35);
+  z-index: 1;
+  border-width: 2px;
+}
+.door-mark {
+  font: 700 12px/1 var(--font-sans);
+  color: var(--st-found);
+}
+.doors-readout {
+  margin: 0;
+  height: 1.5em;
+  font: 600 14px/1.5 var(--font-mono);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.doors-readout.is-revealed {
+  color: var(--text);
+}
+.rates-theory {
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  opacity: 0.7;
+}
+.rates-theory--stay {
+  stroke: var(--st-active);
+}
+.rates-theory--switch {
+  stroke: var(--st-compare);
+}
+.rates-line {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.rates-line--stay {
+  stroke: var(--st-active);
+  stroke-dasharray: 6 3; /* told apart by pattern too, not colour alone */
+}
+.rates-line--switch {
+  stroke: var(--st-compare);
+}
+.rates-dot--stay {
+  fill: var(--st-active);
+}
+.rates-dot--switch {
+  fill: var(--st-compare);
+}
+.rates-label {
+  font: 600 12px var(--font-mono);
+}
+.rates-label--stay {
+  fill: var(--st-active);
+}
+.rates-label--switch {
+  fill: var(--st-compare);
+}
+@container (max-width: 640px) {
+  .doors-stage {
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .doors-side {
+    flex: none;
+    width: 100%;
+  }
+}
+
 /* ---------- Command palette (⌘K) ---------- */
 .palette {
   width: min(560px, calc(100vw - 32px));
