@@ -7,6 +7,7 @@ import { GridStage } from './GridStage';
 import { TableStage } from './TableStage';
 import { SlotsStage } from './SlotsStage';
 import { DoorsStage } from './DoorsStage';
+import { BloomStage } from './BloomStage';
 import { CodePanel } from './CodePanel';
 import { Controls } from './Controls';
 import { InputForm } from './InputForm';
@@ -117,7 +118,9 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
               <SlotsStage view={step.view} />
             ) : step.view.kind === 'doors' ? (
               <DoorsStage view={step.view} />
-            ) : null}
+            ) : (
+              <BloomStage view={step.view} />
+            )}
           </div>
 
           {/* Shown only when the code panel is not beside the stage. */}

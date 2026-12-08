@@ -131,6 +131,8 @@ export interface BloomView {
   verdict?: 'no' | 'maybe' | 'false-positive';
   /** Distinct words added so far. */
   added: string[];
+  /** Every distinct word the run will add, so the list keeps its size as words go in. */
+  allWords: string[];
   tally: { no: number; maybe: number; falsePositive: number };
   /** Theoretical false-positive rate for n = 0..N distinct words; the same array every step. */
   curve: { n: number; p: number }[];

@@ -104,6 +104,7 @@ export const bloomFilter: Algorithm<Input> = {
         labels: {},
         indexes: [],
         added: [...added],
+        allWords: distinct,
         tally: { ...tally },
         curve,
         marker: added.length,
