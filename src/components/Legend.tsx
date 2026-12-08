@@ -39,6 +39,7 @@ export function usedStates(steps: Step[]): Key[] {
           if (c.type === 'wall' || c.type === 'land' || c.type === 'water') seen.add(c.type);
         }
     } else {
+      if (view.kind === 'slots' && view.occupied.length > 0) seen.add('sorted');
       for (const st of Object.values(view.states)) if (st && st !== 'default') seen.add(st);
     }
   }

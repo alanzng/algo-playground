@@ -59,7 +59,28 @@ export interface TableView {
   states: Partial<Record<string, CellState>>;
 }
 
-export type View = ArrayView | GridView | TableView;
+/**
+ * A space of `size` possible values (days, buckets, PINs, IDs) filling up with
+ * random draws, beside the chance that two draws share a value.
+ */
+export interface SlotsView {
+  kind: 'slots';
+  size: number;
+  /** 'calendar' only for 365 slots (12 month rows); otherwise a near-square grid. */
+  layout: 'calendar' | 'grid';
+  /** Slots already taken, not counting the current draw. */
+  occupied: number[];
+  /** The current draw is 'active'; on a match the shared slot is 'found'. */
+  states: Partial<Record<number, CellState>>;
+  /** P(at least one match) by number of people; the same array for every step of a run. */
+  curve: { n: number; p: number }[];
+  /** People drawn so far, including the current one. */
+  marker: number;
+  /** Fewest people for a 50% chance of a match. */
+  halfPoint: number;
+}
+
+export type View = ArrayView | GridView | TableView | SlotsView;
 
 export interface Step {
   view: View;
@@ -79,10 +100,16 @@ export interface InputField {
   multiline?: boolean;
 }
 
+/** One-click input, e.g. a real-world example. `values` are raw field texts. */
+export interface Preset {
+  label: string;
+  values: Record<string, string>;
+}
+
 export interface Algorithm<I = unknown> {
   id: string;
   name: string;
-  category: 'Searching' | 'Sorting' | 'Arrays' | 'Graphs' | 'Dynamic Programming';
+  category: 'Searching' | 'Sorting' | 'Arrays' | 'Graphs' | 'Dynamic Programming' | 'Probability';
   difficulty: 'Easy' | 'Medium' | 'Hard';
   complexity: { time: string; space: string };
   /** One line: what problem it solves. */
@@ -92,6 +119,8 @@ export interface Algorithm<I = unknown> {
   /** Python source shown in the code panel, one entry per line. */
   code: string[];
   fields: InputField[];
+  /** Optional one-click inputs, shown as buttons above the stage. */
+  presets?: Preset[];
   /** Override colour-key labels where the default wording would mislead for this algorithm. */
   legend?: Partial<Record<CellState | GridCellState | GridCellType, string>>;
   /** Turn raw field text into typed input. Throw an InputError (naming the field) with a friendly message on bad input. */

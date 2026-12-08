@@ -25,6 +25,7 @@ You control the pace: step forward and back, scrub, or press play. You can also 
 | Graphs    | Number of Islands (DFS)            | O(rows·cols)  |
 | Dynamic Programming | House Robber (1D DP)     | O(n)          |
 | Dynamic Programming | Longest Common Subsequence (2D DP) | O(m·n) |
+| Probability | Birthday Paradox (Hash Set)      | O(√N) expected |
 
 ## Run it
 

@@ -76,9 +76,9 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
               <ArrayStage view={step.view} pointerRows={pointerRows} />
             ) : step.view.kind === 'grid' ? (
               <GridStage view={step.view} />
-            ) : (
+            ) : step.view.kind === 'table' ? (
               <TableStage view={step.view} />
-            )}
+            ) : null}
           </div>
 
           {/* Shown only when the code panel is not beside the stage. */}
