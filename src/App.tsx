@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
-import { ArrowRight, Menu, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Menu, PanelLeftClose, PanelLeftOpen, Pin, Search, X } from 'lucide-react';
 import { algorithms, categories, findAlgorithm } from './algorithms';
 import { AlgorithmPage } from './components/AlgorithmPage';
+import { CommandPalette, SHORTCUT_LABEL, isMac } from './components/CommandPalette';
+import { useMediaQuery } from './core/useMediaQuery';
 
 /** Tiny hash router: #/binary-search → that algorithm, anything else → home. */
 function useRoute() {
@@ -19,62 +21,213 @@ function useRoute() {
   return route;
 }
 
+/** Desktop: on algorithm pages the sidebar folds to a rail unless pinned open. */
+const PIN_KEY = 'algo-playground:sidebar-pinned';
+const readPinned = () => {
+  try {
+    return localStorage.getItem(PIN_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
 export function App() {
   const route = useRoute();
   const algo = findAlgorithm(route);
   // Phones: the algorithm list folds behind a menu button so the visualization comes first.
   const [menuOpen, setMenuOpen] = useState(false);
-  useEffect(() => setMenuOpen(false), [route]);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [pinned, setPinned] = useState(readPinned);
+  // The rail's list slides out on hover, on keyboard focus, or from the rail button.
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<number | undefined>(undefined);
+  const wide = useMediaQuery('(min-width: 901px)');
+
+  useEffect(() => {
+    setMenuOpen(false);
+    setPeek(false);
+  }, [route]);
 
   useEffect(() => {
     document.title = algo ? `${algo.name} · Algo Playground` : 'Algo Playground';
   }, [algo]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(PIN_KEY, pinned ? '1' : '0');
+    } catch {
+      /* private mode: the choice just isn't remembered */
+    }
+  }, [pinned]);
+
+  // ⌘K / Ctrl+K anywhere, or "/" when not typing, opens the problem search.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement).closest('input, textarea, select, [contenteditable]');
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      } else if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        setPaletteOpen(true);
+      } else if (e.key === 'Escape' && peek) {
+        setPeek(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [peek]);
+
+  useEffect(() => () => window.clearTimeout(peekTimer.current), []);
+
+  // Home keeps the full list: it is the overview.
+  const collapsed = wide && !!algo && !pinned;
+  const listHidden = collapsed && !peek;
+
+  const openPeek = (delay = 0) => {
+    window.clearTimeout(peekTimer.current);
+    if (delay) peekTimer.current = window.setTimeout(() => setPeek(true), delay);
+    else setPeek(true);
+  };
+  const closePeek = () => {
+    window.clearTimeout(peekTimer.current);
+    peekTimer.current = window.setTimeout(() => setPeek(false), 250);
+  };
+
+  const searchButton = (variant: 'rail' | 'panel' | 'bar') => (
+    <button
+      type="button"
+      className={`btn search-btn search-btn--${variant}`}
+      onClick={() => setPaletteOpen(true)}
+      aria-label={variant === 'panel' ? undefined : `Search problems (${SHORTCUT_LABEL})`}
+      aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
+      title={variant === 'rail' ? `Search problems (${SHORTCUT_LABEL})` : undefined}
+    >
+      <Search size={18} aria-hidden="true" />
+      {variant === 'panel' && (
+        <>
+          <span>Search problems</span>
+          <kbd>{SHORTCUT_LABEL}</kbd>
+        </>
+      )}
+    </button>
+  );
+
   return (
-    <div className="layout">
+    <div className={`layout${collapsed ? ' layout--collapsed' : ''}`}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <aside className="sidebar">
-        <a href="#/" className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            {'{ }'}
-          </span>
-          Algo Playground
-        </a>
-        <button
-          type="button"
-          className="btn menu-toggle"
-          aria-expanded={menuOpen}
-          aria-controls="algo-nav"
-          onClick={() => setMenuOpen((o) => !o)}
+      <aside
+        className={`sidebar${collapsed ? ' sidebar--collapsed' : ''}${collapsed && peek ? ' is-peeking' : ''}`}
+        onMouseLeave={collapsed ? closePeek : undefined}
+        onMouseEnter={collapsed && peek ? () => openPeek() : undefined}
+      >
+        {collapsed && (
+          <div className="rail" onMouseEnter={() => openPeek(150)}>
+            <a href="#/" className="rail-brand" aria-label="Algo Playground home" title="Home">
+              <span aria-hidden="true">{'{ }'}</span>
+            </a>
+            {searchButton('rail')}
+            <button
+              type="button"
+              className="btn rail-btn"
+              aria-expanded={peek}
+              aria-controls="sidebar-panel"
+              aria-label="Show algorithm list"
+              title="Show algorithm list"
+              onClick={() => {
+                setPeek((p) => !p);
+                // Keyboard users land in the list they asked for.
+                window.setTimeout(() => document.querySelector<HTMLElement>('#algo-nav a')?.focus(), 0);
+              }}
+            >
+              <PanelLeftOpen size={18} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        <div
+          id="sidebar-panel"
+          className="sidebar-panel"
+          inert={listHidden || undefined}
+          onFocus={collapsed ? () => openPeek() : undefined}
+          onBlur={
+            collapsed
+              ? (e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPeek(false);
+                }
+              : undefined
+          }
         >
-          {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
-          <span>{algo && !menuOpen ? algo.name : 'Algorithms'}</span>
-        </button>
-        <nav id="algo-nav" aria-label="Algorithms" className={menuOpen ? 'is-open' : undefined}>
-          {categories.map((cat) => (
-            <div key={cat} className="nav-group">
-              <h2 className="nav-heading">{cat}</h2>
-              <ul>
-                {algorithms
-                  .filter((a) => a.category === cat)
-                  .map((a) => (
-                    <li key={a.id}>
-                      <a href={`#/${a.id}`} aria-current={a.id === algo?.id ? 'page' : undefined}>
-                        {a.name}
-                      </a>
-                    </li>
-                  ))}
-              </ul>
-            </div>
-          ))}
-        </nav>
+          <div className="sidebar-top">
+            <a href="#/" className="brand">
+              <span className="brand-mark" aria-hidden="true">
+                {'{ }'}
+              </span>
+              <span className="brand-text">Algo Playground</span>
+            </a>
+            {algo && wide && (
+              <button
+                type="button"
+                className="btn pin-btn"
+                aria-pressed={pinned}
+                aria-label={pinned ? 'Collapse sidebar' : 'Keep sidebar open'}
+                title={pinned ? 'Collapse sidebar' : 'Keep sidebar open'}
+                onClick={() => {
+                  setPinned((p) => !p);
+                  setPeek(false);
+                }}
+              >
+                {pinned ? <PanelLeftClose size={18} aria-hidden="true" /> : <Pin size={18} aria-hidden="true" />}
+              </button>
+            )}
+          </div>
+          {wide && searchButton('panel')}
+          <div className="bar-actions">
+            {!wide && searchButton('bar')}
+            <button
+              type="button"
+              className="btn menu-toggle"
+              aria-expanded={menuOpen}
+              aria-controls="algo-nav"
+              onClick={() => setMenuOpen((o) => !o)}
+            >
+              {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+              <span>{algo && !menuOpen ? algo.name : 'Algorithms'}</span>
+            </button>
+          </div>
+          <nav id="algo-nav" aria-label="Algorithms" className={menuOpen ? 'is-open' : undefined}>
+            {categories.map((cat) => (
+              <div key={cat} className="nav-group">
+                <h2 className="nav-heading">{cat}</h2>
+                <ul>
+                  {algorithms
+                    .filter((a) => a.category === cat)
+                    .map((a) => (
+                      <li key={a.id}>
+                        <a href={`#/${a.id}`} aria-current={a.id === algo?.id ? 'page' : undefined}>
+                          {a.name}
+                        </a>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+        </div>
       </aside>
 
       <main id="main" tabIndex={-1}>
         {algo ? <AlgorithmPage key={algo.id} algo={algo} /> : <Home />}
       </main>
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        algorithms={algorithms}
+        currentId={algo?.id}
+      />
     </div>
   );
 }
