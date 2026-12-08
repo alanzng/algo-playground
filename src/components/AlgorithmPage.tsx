@@ -10,6 +10,7 @@ import { CodePanel } from './CodePanel';
 import { Controls } from './Controls';
 import { InputForm } from './InputForm';
 import { Legend, usedStates } from './Legend';
+import { SHORTCUT_LABEL } from './CommandPalette';
 
 const defaultsOf = (algo: Algorithm) => Object.fromEntries(algo.fields.map((f) => [f.key, f.defaultValue]));
 
@@ -151,7 +152,8 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
       </div>
 
       <p className="kbd-hint">
-        Keyboard: <kbd>←</kbd> <kbd>→</kbd> step · <kbd>Space</kbd> play/pause · <kbd>Home</kbd> <kbd>End</kbd> jump
+        Keyboard: <kbd>←</kbd> <kbd>→</kbd> step · <kbd>Space</kbd> play/pause · <kbd>Home</kbd> <kbd>End</kbd> jump ·{' '}
+        <kbd>{SHORTCUT_LABEL}</kbd> or <kbd>/</kbd> search problems
       </p>
     </article>
   );

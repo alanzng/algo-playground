@@ -38,7 +38,9 @@ npm run build     # static site in dist/
 
 Pushing to `main` deploys the site to GitHub Pages (`.github/workflows/deploy.yml`). One-time setup: in the repo's **Settings → Pages**, set **Source** to **GitHub Actions**.
 
-Keyboard: `←` `→` step, `Space` play/pause, `Home` `End` jump to start/end.
+Keyboard: `←` `→` step, `Space` play/pause, `Home` `End` jump to start/end, `⌘K` / `Ctrl K` or `/` to search problems.
+
+On desktop the algorithm list folds into a thin rail on algorithm pages, so the visualization gets the width. Hover the rail or use its list button to slide the list out, or pin it open (the choice is remembered).
 
 ## How it works
 
