@@ -1077,6 +1077,39 @@ kbd {
   background: var(--surface);
 }
 
+/* ---------- Presets (one-click example inputs) ---------- */
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+}
+.preset {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: 500 14px var(--font-sans);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.preset:hover {
+  background: var(--surface-2);
+}
+.preset:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.preset[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+.preset[aria-pressed='true']::before {
+  content: '✓ ';
+}
+
 /* ---------- Slots (birthday paradox) ---------- */
 .slots-stage {
   display: flex;

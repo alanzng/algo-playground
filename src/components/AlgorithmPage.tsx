@@ -56,6 +56,26 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
         <p className="summary">{algo.summary}</p>
       </header>
 
+      {algo.presets && (
+        <div className="presets" role="group" aria-label="Real-world examples">
+          {algo.presets.map((preset) => {
+            const values = { ...defaultsOf(algo), ...preset.values };
+            const current = algo.fields.every((f) => raw[f.key] === values[f.key]);
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                className="preset"
+                aria-pressed={current}
+                onClick={() => setRaw(values)}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <details className="disclosure idea" open={wide} key={`idea-${wide}`}>
         <summary>The idea</summary>
         <ul>
