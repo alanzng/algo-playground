@@ -5,6 +5,8 @@ import { twoPointers } from './twoPointers';
 import { slidingWindow } from './slidingWindow';
 import { bubbleSort } from './bubbleSort';
 import { insertionSort } from './insertionSort';
+import { mergeSort } from './mergeSort';
+import { quickSort } from './quickSort';
 import { bfsGrid } from './bfsGrid';
 import type { ArrayView, Step } from '../core/types';
 
@@ -66,8 +68,8 @@ describe('sliding window', () => {
 });
 
 describe('sorting', () => {
-  const cases = ['5, 2, 9, 1, 6', '1, 2, 3', '3, 3, 1', '-4, 10, 0, -4, 7', '42'];
-  for (const algo of [bubbleSort, insertionSort]) {
+  const cases = ['5, 2, 9, 1, 6', '1, 2, 3', '3, 3, 1', '-4, 10, 0, -4, 7', '42', '9, 8, 7, 6, 5, 4, 3, 2, 1', '2, 2, 2, 2'];
+  for (const algo of [bubbleSort, insertionSort, mergeSort, quickSort]) {
     for (const nums of cases) {
       it(`${algo.id} sorts [${nums}]`, () => {
         const input = algo.parse({ nums });
@@ -75,6 +77,23 @@ describe('sorting', () => {
       });
     }
   }
+});
+
+describe('merge sort', () => {
+  it('keeps every element on screen while merging (display is a permutation)', () => {
+    const input = mergeSort.parse({ nums: '6, 3, 8, 1, 7, 2' });
+    for (const step of mergeSort.run(input)) {
+      expect([...arrayOf(step)].sort((a, b) => a - b)).toEqual([...input].sort((a, b) => a - b));
+    }
+  });
+});
+
+describe('quick sort', () => {
+  it('marks every index as final by the end', () => {
+    const steps = quickSort.run(quickSort.parse({ nums: '5, 8, 2, 9, 1' }));
+    const states = (last(steps).view as ArrayView).states;
+    expect(Object.values(states).filter((s) => s === 'sorted')).toHaveLength(5);
+  });
 });
 
 describe('bfs grid', () => {

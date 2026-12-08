@@ -19,6 +19,8 @@ You control the pace: step forward and back, scrub, or press play. You can also 
 | Arrays    | Max Sum Subarray (Sliding Window)  | O(n)          |
 | Sorting   | Bubble Sort                        | O(n²)         |
 | Sorting   | Insertion Sort                     | O(n²)         |
+| Sorting   | Merge Sort                         | O(n log n)    |
+| Sorting   | Quick Sort                         | O(n log n) avg, O(n²) worst |
 | Graphs    | Shortest Path in a Grid (BFS)      | O(rows·cols)  |
 
 ## Run it
