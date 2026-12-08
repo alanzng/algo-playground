@@ -82,7 +82,32 @@ export interface SlotsView {
   halfPoint: number;
 }
 
-export type View = ArrayView | GridView | TableView | SlotsView;
+/**
+ * Doors for the Monty Hall game, beside the win rates of staying and switching
+ * over the games played so far.
+ */
+export interface DoorsView {
+  kind: 'doors';
+  doors: number;
+  /** pick 'active', the door left closed to switch to 'compare', opened 'dim', the car once revealed 'found' */
+  states: Partial<Record<number, CellState>>;
+  pick?: number;
+  /** The car's door. We peek at it from the start; the player in the story can't. */
+  car?: number;
+  /** The one other door the host leaves closed: switching means taking it. */
+  keep?: number;
+  opened: number[];
+  /** True once this game's doors are all shown. */
+  revealed: boolean;
+  /** Win rates after each counted game; the same array for every step of a run. */
+  series: { game: number; stay: number; switch: number }[];
+  /** Counted games so far: how much of the series to draw. */
+  played: number;
+  /** Long-run rates the lines settle towards. */
+  theory: { stay: number; switch: number };
+}
+
+export type View = ArrayView | GridView | TableView | SlotsView | DoorsView;
 
 export interface Step {
   view: View;
