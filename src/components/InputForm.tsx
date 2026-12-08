@@ -87,7 +87,7 @@ export function InputForm({ algo, values, onApply, onReset }: Props) {
             {f.multiline ? (
               <textarea {...common} rows={f.defaultValue.split('\n').length} />
             ) : (
-              <input {...common} type="text" inputMode={f.key === 'nums' ? 'text' : 'numeric'} />
+              <input {...common} type="text" inputMode={f.inputMode ?? (f.key === 'nums' ? 'text' : 'numeric')} />
             )}
             {invalid && (
               <p id={errorId} className="form-error" role="alert">

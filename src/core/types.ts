@@ -100,6 +100,8 @@ export interface InputField {
   defaultValue: string;
   hint?: string;
   multiline?: boolean;
+  /** Phone keyboard to show. Defaults to 'numeric', or 'text' for lists. Use 'text' when a minus sign is valid. */
+  inputMode?: 'text' | 'numeric';
 }
 
 /** One-click input, e.g. a real-world example. `values` are raw field texts. */
