@@ -1,11 +1,24 @@
 import type { CSSProperties } from 'react';
 import type { ArrayView } from '../core/types';
+import { STATE_MARK } from './Legend';
+
+const STATE_WORDS: Record<string, string> = {
+  compare: 'comparing',
+  active: 'holding',
+  swap: 'just moved',
+  window: 'in window',
+  sorted: 'sorted',
+  found: 'answer',
+  dim: 'ruled out',
+};
 
 /**
  * Elements are absolutely positioned by index and keyed by identity, so a swap
  * animates as two elements sliding past each other.
+ *
+ * `pointerRows` is fixed per run (not per step) so the stage height never jumps.
  */
-export function ArrayStage({ view }: { view: ArrayView }) {
+export function ArrayStage({ view, pointerRows }: { view: ArrayView; pointerRows: number }) {
   const { values, display, pointers } = view;
   const n = values.length;
   const ids = view.ids ?? values.map((_, i) => i);
@@ -18,16 +31,25 @@ export function ArrayStage({ view }: { view: ArrayView }) {
     rowAt.set(p.index, row + 1);
     return { ...p, row };
   });
-  const pointerRows = Math.max(1, ...rowAt.values());
 
-  const label = values.map((v, i) => `index ${i}: ${v}${view.states[i] ? ` (${view.states[i]})` : ''}`).join(', ');
+  const pointerText = (i: number) =>
+    pointers
+      .filter((p) => p.index === i)
+      .map((p) => p.label)
+      .join(' and ');
+  const label = values
+    .map((v, i) => {
+      const parts = [STATE_WORDS[view.states[i] ?? ''], pointerText(i) && `${pointerText(i)} here`].filter(Boolean);
+      return `[${i}] ${v}${parts.length ? ` (${parts.join(', ')})` : ''}`;
+    })
+    .join('; ');
 
   return (
     <div
       className={`array-stage array-stage--${display}`}
-      style={{ '--n': n, '--pointer-rows': pointerRows } as CSSProperties}
+      style={{ '--n': n, '--pointer-rows': Math.max(1, pointerRows) } as CSSProperties}
       role="img"
-      aria-label={`Array. ${label}`}
+      aria-label={`Array: ${label}`}
     >
       <div className="array-track">
         {values.map((v, i) => {
@@ -36,9 +58,15 @@ export function ArrayStage({ view }: { view: ArrayView }) {
             '--i': i,
             '--h': display === 'bars' ? Math.max(0.12, Math.abs(v) / maxAbs) : 1,
           } as CSSProperties;
+          const mark = STATE_MARK[state as keyof typeof STATE_MARK];
           return (
             <div key={ids[i]} className={`array-item state-${state}`} style={style}>
               <div className="array-box">
+                {mark && (
+                  <span className="array-mark" aria-hidden="true">
+                    {mark}
+                  </span>
+                )}
                 <span className="array-value">{v}</span>
               </div>
             </div>

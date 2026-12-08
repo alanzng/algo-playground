@@ -82,7 +82,9 @@ export interface Algorithm<I = unknown> {
   /** Python source shown in the code panel, one entry per line. */
   code: string[];
   fields: InputField[];
-  /** Turn raw field text into typed input. Throw an Error with a friendly message on bad input. */
+  /** Override colour-key labels where the default wording would mislead for this algorithm. */
+  legend?: Partial<Record<CellState, string>>;
+  /** Turn raw field text into typed input. Throw an InputError (naming the field) with a friendly message on bad input. */
   parse: (raw: Record<string, string>) => I;
   run: (input: I) => Step[];
 }

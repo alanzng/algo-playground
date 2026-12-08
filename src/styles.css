@@ -192,6 +192,10 @@ main:focus {
   outline: none;
 }
 
+.sidebar .menu-toggle {
+  display: none;
+}
+
 @media (max-width: 900px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
@@ -201,21 +205,40 @@ main:focus {
     height: auto;
     border-right: 0;
     border-bottom: 1px solid var(--border);
-    padding: var(--space-4);
-  }
-  .brand {
-    margin-bottom: var(--space-3);
-  }
-  .sidebar nav {
+    padding: var(--space-3) var(--space-4);
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2) var(--space-5);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
   }
-  .nav-group + .nav-group {
-    margin-top: 0;
+  .brand {
+    margin: 0;
+    padding-left: 0;
+  }
+  .sidebar .menu-toggle {
+    display: inline-flex;
+    max-width: 60%;
+    font-weight: 500;
+  }
+  .menu-toggle span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sidebar nav {
+    display: none;
+    flex-basis: 100%;
+    padding-top: var(--space-2);
+  }
+  .sidebar nav.is-open {
+    display: block;
+  }
+  .sidebar nav a {
+    padding: var(--space-3) var(--space-2);
   }
   main {
-    padding: var(--space-5) var(--space-4) var(--space-7);
+    padding: var(--space-4) var(--space-4) var(--space-7);
   }
 }
 
@@ -310,19 +333,50 @@ main:focus {
   color: #fca5a5;
 }
 
-.idea {
-  margin: var(--space-5) 0 var(--space-4);
+.disclosure {
+  margin: 0 0 var(--space-3);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: var(--space-3) var(--space-4);
+  padding: 0 var(--space-4);
 }
-.idea summary {
+.idea {
+  margin-top: var(--space-5);
+}
+.disclosure summary {
   cursor: pointer;
   font-weight: 600;
-  min-height: 32px;
+  min-height: 44px;
   display: flex;
   align-items: center;
+  gap: var(--space-2);
+  list-style: none;
+}
+.disclosure summary::-webkit-details-marker {
+  display: none;
+}
+.disclosure summary::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--text-muted);
+  border-bottom: 2px solid var(--text-muted);
+  transform: rotate(-45deg);
+  transition: transform var(--dur-fast);
+}
+.disclosure[open] summary::before {
+  transform: rotate(45deg);
+}
+.disclosure[open] {
+  padding-bottom: var(--space-3);
+}
+.try-input {
+  margin-bottom: var(--space-4);
+}
+@media (max-width: 900px) {
+  .idea {
+    margin-top: var(--space-4);
+  }
 }
 .idea ul {
   margin: var(--space-2) 0 var(--space-1);
@@ -339,7 +393,7 @@ main:focus {
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-3) var(--space-4);
-  margin-bottom: var(--space-4);
+  padding-top: var(--space-1);
 }
 .field {
   display: flex;
@@ -356,6 +410,10 @@ main:focus {
 .field label {
   font-size: 14px;
   font-weight: 500;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
 }
 .field input,
 .field textarea {
@@ -377,19 +435,35 @@ main:focus {
 }
 .hint {
   font-size: 13px;
+  font-weight: 400;
   color: var(--text-muted);
 }
+/* Labels are one line tall, so this lines the buttons up with the inputs. */
 .form-actions {
   display: flex;
   gap: var(--space-2);
-  align-self: flex-start;
-  padding-top: 26px;
+  margin-top: calc(14px * 1.55 + var(--space-1));
+}
+.field--multiline + .form-actions {
+  margin-top: 0;
 }
 .form-error {
-  flex-basis: 100%;
   margin: 0;
   color: #fca5a5;
   font-size: 14px;
+  /* wrap inside the field instead of widening it */
+  width: 0;
+  min-width: 100%;
+}
+.form-error::before {
+  content: '⚠ ';
+}
+.form-status {
+  flex-basis: 100%;
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 14px;
+  color: #86efac;
 }
 
 /* buttons */
@@ -442,6 +516,12 @@ main:focus {
   gap: var(--space-4);
   align-items: start;
 }
+@media (max-width: 600px) {
+  .caption {
+    --lines: 4;
+    font-size: 16px;
+  }
+}
 @media (max-width: 1100px) {
   .workspace {
     grid-template-columns: minmax(0, 1fr);
@@ -479,10 +559,33 @@ main:focus {
   padding: var(--space-5) 0 var(--space-3);
 }
 
+.now-line {
+  display: none;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  border-radius: var(--radius-sm);
+  font: 14px var(--font-mono);
+  white-space: pre-wrap;
+}
+.now-line-no {
+  color: var(--accent);
+  flex: none;
+}
+@media (max-width: 1100px) {
+  .now-line {
+    display: flex;
+  }
+}
+
+/* Room for the longest caption, so the controls below never move while stepping. */
 .caption {
+  --lines: 3;
   margin: 0 0 var(--space-4);
   padding: var(--space-3) var(--space-4);
-  min-height: 3.6em;
+  min-height: calc(var(--lines) * 1.55em + 2 * var(--space-3));
   background: var(--bg);
   border-left: 3px solid var(--accent);
   border-radius: var(--radius-sm);
@@ -517,6 +620,7 @@ main:focus {
   transition: transform var(--dur-move) var(--ease-out);
 }
 .array-box {
+  position: relative;
   width: 100%;
   height: 100%;
   display: flex;
@@ -525,7 +629,23 @@ main:focus {
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   border: 2px solid var(--border-strong);
-  transition: background-color var(--dur-fast), border-color var(--dur-fast), opacity var(--dur-fast);
+  transition: background-color var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast),
+    transform var(--dur-fast) var(--ease-out);
+}
+/* Badge in the corner (⇄ moved, ✓ answer) so state never relies on colour alone. */
+.array-mark {
+  position: absolute;
+  top: -9px;
+  right: -7px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font: 700 11px/1 var(--font-sans);
+  background: var(--text);
+  color: var(--bg);
 }
 .array-stage--bars .array-box {
   height: calc(var(--h) * 170px + 26px);
@@ -537,10 +657,14 @@ main:focus {
 }
 
 .state-compare .array-box {
+  border-style: dashed;
   border-color: var(--st-compare);
   background: color-mix(in srgb, var(--st-compare) 28%, var(--surface-2));
 }
 .state-active .array-box {
+  /* "picked up": lifted and thick-bordered */
+  transform: translateY(-8px);
+  border-width: 3px;
   border-color: var(--st-active);
   background: color-mix(in srgb, var(--st-active) 30%, var(--surface-2));
 }
@@ -549,6 +673,7 @@ main:focus {
   background: color-mix(in srgb, var(--st-swap) 30%, var(--surface-2));
 }
 .state-window .array-box {
+  border-top-width: 6px;
   border-color: var(--st-window);
   background: color-mix(in srgb, var(--st-window) 30%, var(--surface-2));
 }
@@ -563,7 +688,11 @@ main:focus {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-found) 35%, transparent);
 }
 .state-dim .array-box {
-  opacity: 0.3;
+  /* readable (7:1) but clearly out of play */
+  background: transparent;
+  border-style: dotted;
+  border-color: var(--border);
+  color: var(--text-muted);
 }
 
 .array-indices {
@@ -580,6 +709,9 @@ main:focus {
   transform: translateX(calc(var(--i) * var(--cell)));
 }
 
+.array-track {
+  margin-top: 12px; /* room for lifted items and corner badges */
+}
 .array-pointers {
   position: relative;
   height: calc(var(--pointer-rows) * var(--row-h));
@@ -640,7 +772,8 @@ main:focus {
 }
 .grid-cell.gstate-queued {
   background: color-mix(in srgb, var(--st-compare) 30%, var(--surface-2));
-  box-shadow: inset 0 0 0 2px var(--st-compare);
+  outline: 2px dashed var(--st-compare);
+  outline-offset: -3px;
 }
 .grid-cell.gstate-visited {
   background: color-mix(in srgb, var(--st-active) 22%, var(--surface-2));
@@ -649,6 +782,7 @@ main:focus {
 .grid-cell.gstate-current {
   background: var(--st-active);
   color: var(--on-accent);
+  box-shadow: inset 0 0 0 3px var(--text);
 }
 .grid-cell.gstate-path {
   background: var(--st-found);
@@ -730,19 +864,28 @@ main:focus {
   gap: var(--space-2);
 }
 .swatch {
-  width: 14px;
-  height: 14px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
   border-radius: 3px;
   border: 2px solid var(--border-strong);
   background: var(--surface-2);
+  font: 700 11px/1 var(--font-sans);
+  color: var(--text);
 }
 .swatch--compare {
+  border-style: dashed;
   border-color: var(--st-compare);
   background: color-mix(in srgb, var(--st-compare) 40%, var(--surface-2));
 }
-.swatch--active,
-.swatch--current {
+.swatch--active {
+  border-width: 3px;
   border-color: var(--st-active);
+  background: color-mix(in srgb, var(--st-active) 30%, var(--surface-2));
+}
+.swatch--current {
+  border-color: var(--text);
   background: var(--st-active);
 }
 .swatch--swap {
@@ -750,6 +893,7 @@ main:focus {
   background: color-mix(in srgb, var(--st-swap) 40%, var(--surface-2));
 }
 .swatch--window {
+  border-top-width: 5px;
   border-color: var(--st-window);
   background: color-mix(in srgb, var(--st-window) 40%, var(--surface-2));
 }
@@ -761,11 +905,15 @@ main:focus {
 .swatch--path {
   border-color: var(--st-found);
   background: var(--st-found);
+  color: var(--on-accent);
 }
 .swatch--dim {
-  opacity: 0.35;
+  background: transparent;
+  border-style: dotted;
+  border-color: var(--text-muted);
 }
 .swatch--queued {
+  border-style: dashed;
   border-color: var(--st-compare);
   background: color-mix(in srgb, var(--st-compare) 30%, var(--surface-2));
 }
@@ -802,7 +950,7 @@ main:focus {
   width: 3ch;
   margin: 0 var(--space-3) 0 var(--space-2);
   text-align: right;
-  color: #64748b;
+  color: #8292a9; /* 5.6:1 on the code background */
   user-select: none;
 }
 .code-line.is-active {

@@ -1,4 +1,5 @@
 import type { Algorithm, GridCell, GridCellType, Step } from '../core/types';
+import { InputError } from '../core/parse';
 
 type Pos = [number, number];
 
@@ -63,29 +64,29 @@ export const bfsGrid: Algorithm<Input> = {
       .split('\n')
       .map((line) => line.replace(/\s+/g, ''))
       .filter(Boolean);
-    if (rows.length === 0) throw new Error('The grid is empty.');
-    if (rows.length > 10 || rows.some((r) => r.length > 14)) throw new Error('Keep the grid within 10 rows × 14 columns.');
-    if (rows.some((r) => r.length !== rows[0].length)) throw new Error('Every row needs the same number of cells.');
+    if (rows.length === 0) throw new InputError('The grid is empty.', 'grid');
+    if (rows.length > 10 || rows.some((r) => r.length > 14)) throw new InputError('Keep the grid within 10 rows × 14 columns.', 'grid');
+    if (rows.some((r) => r.length !== rows[0].length)) throw new InputError('Every row needs the same number of cells.', 'grid');
     let start: Pos | null = null;
     let end: Pos | null = null;
     const grid = rows.map((row, r) =>
       [...row].map((ch, c): GridCellType => {
         if (ch === 'S') {
-          if (start) throw new Error('Use exactly one S.');
+          if (start) throw new InputError('Use exactly one S.', 'grid');
           start = [r, c];
           return 'start';
         }
         if (ch === 'E') {
-          if (end) throw new Error('Use exactly one E.');
+          if (end) throw new InputError('Use exactly one E.', 'grid');
           end = [r, c];
           return 'end';
         }
         if (ch === '#') return 'wall';
         if (ch === '.') return 'open';
-        throw new Error(`Unknown cell "${ch}". Use S, E, # or .`);
+        throw new InputError(`Unknown cell "${ch}". Use S, E, # or .`, 'grid');
       }),
     );
-    if (!start || !end) throw new Error('The grid needs one S (start) and one E (end).');
+    if (!start || !end) throw new InputError('The grid needs one S (start) and one E (end).', 'grid');
     return { grid, start, end };
   },
   run: ({ grid, start, end }) => {

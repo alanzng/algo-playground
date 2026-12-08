@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Menu, X } from 'lucide-react';
 import { algorithms, categories, findAlgorithm } from './algorithms';
 import { AlgorithmPage } from './components/AlgorithmPage';
 
@@ -22,6 +22,9 @@ function useRoute() {
 export function App() {
   const route = useRoute();
   const algo = findAlgorithm(route);
+  // Phones: the algorithm list folds behind a menu button so the visualization comes first.
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => setMenuOpen(false), [route]);
 
   useEffect(() => {
     document.title = algo ? `${algo.name} · Algo Playground` : 'Algo Playground';
@@ -39,7 +42,17 @@ export function App() {
           </span>
           Algo Playground
         </a>
-        <nav aria-label="Algorithms">
+        <button
+          type="button"
+          className="btn menu-toggle"
+          aria-expanded={menuOpen}
+          aria-controls="algo-nav"
+          onClick={() => setMenuOpen((o) => !o)}
+        >
+          {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+          <span>{algo && !menuOpen ? algo.name : 'Algorithms'}</span>
+        </button>
+        <nav id="algo-nav" aria-label="Algorithms" className={menuOpen ? 'is-open' : undefined}>
           {categories.map((cat) => (
             <div key={cat} className="nav-group">
               <h2 className="nav-heading">{cat}</h2>

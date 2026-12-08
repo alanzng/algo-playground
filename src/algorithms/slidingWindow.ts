@@ -1,5 +1,5 @@
 import type { Algorithm, CellState, Step } from '../core/types';
-import { parseInteger, parseNumberList } from '../core/parse';
+import { InputError, parseInteger, parseNumberList } from '../core/parse';
 
 interface Input {
   nums: number[];
@@ -31,10 +31,11 @@ export const slidingWindow: Algorithm<Input> = {
     { key: 'nums', label: 'Array', defaultValue: '2, 1, 5, 1, 3, 2, 7, 1, 4' },
     { key: 'k', label: 'Window size k', defaultValue: '3' },
   ],
+  legend: { active: 'Entering', compare: 'Leaving', found: 'Best window' },
   parse: (raw) => {
     const nums = parseNumberList(raw.nums);
-    const k = parseInteger(raw.k, 'Window size');
-    if (k < 1 || k > nums.length) throw new Error(`Window size must be between 1 and ${nums.length}.`);
+    const k = parseInteger(raw.k, 'k', 'Window size');
+    if (k < 1 || k > nums.length) throw new InputError(`Window size must be between 1 and ${nums.length} (the array length).`, 'k');
     return { nums, k };
   },
   run: ({ nums, k }) => {

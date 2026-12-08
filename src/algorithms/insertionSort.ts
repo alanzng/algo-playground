@@ -26,6 +26,8 @@ export const insertionSort: Algorithm<number[]> = {
     '    return nums',
   ],
   fields: [{ key: 'nums', label: 'Array', defaultValue: '7, 3, 5, 1, 8, 2, 6' }],
+  // The sorted prefix still shifts as later keys are inserted, so it is not "final".
+  legend: { sorted: 'Sorted so far' },
   parse: (raw) => parseNumberList(raw.nums),
   run: (input) => {
     // The display keeps the key in the gap (position j + 1) so you can watch it

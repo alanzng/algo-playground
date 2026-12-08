@@ -37,7 +37,7 @@ export const binarySearch: Algorithm<Input> = {
   ],
   parse: (raw) => ({
     nums: parseNumberList(raw.nums).sort((a, b) => a - b),
-    target: parseInteger(raw.target, 'Target'),
+    target: parseInteger(raw.target, 'target', 'Target'),
   }),
   run: ({ nums, target }) => {
     const steps: Step[] = [];

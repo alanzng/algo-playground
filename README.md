@@ -59,7 +59,8 @@ src/
 
 1. Create `src/algorithms/myAlgo.ts` exporting an `Algorithm` (see `binarySearch.ts` for a short example):
    - `code`: the Python source, one string per line
-   - `fields` + `parse`: the editable inputs; throw an `Error` with a friendly message on bad input
+   - `fields` + `parse`: the editable inputs; throw an `InputError(message, fieldKey)` on bad input so the form marks the right field
+   - `legend` (optional): rename a colour in the key when the default word would mislead, e.g. insertion sort's `sorted` is "Sorted so far", not "Final spot"
    - `run`: execute the algorithm and `push` a `Step` at every line worth seeing
 2. Register it in `src/algorithms/index.ts`.
 3. Add a correctness test in `src/algorithms/algorithms.test.ts`. Every registered algorithm is also checked automatically for valid line numbers and captions.
