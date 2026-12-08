@@ -11,7 +11,8 @@ import { bfsGrid } from './bfsGrid';
 import { dfsIslands } from './dfsIslands';
 import { houseRobber } from './houseRobber';
 import { lcs } from './lcs';
-import type { ArrayView, Step } from '../core/types';
+import { birthdayParadox } from './birthdayParadox';
+import type { ArrayView, SlotsView, Step } from '../core/types';
 
 const defaults = (fields: { key: string; defaultValue: string }[]) =>
   Object.fromEntries(fields.map((f) => [f.key, f.defaultValue]));
@@ -171,5 +172,120 @@ describe('longest common subsequence', () => {
 describe('input parsing', () => {
   it('rejects non-numbers with a friendly message', () => {
     expect(() => bubbleSort.parse({ nums: '1, two, 3' })).toThrow(/"two"/);
+  });
+});
+
+describe('birthday paradox', () => {
+  const run = (slots: string, seed: string) => birthdayParadox.run(birthdayParadox.parse({ slots, seed }));
+  const view = (s: Step) => s.view as SlotsView;
+  const presets = birthdayParadox.presets!;
+
+  it('same seed gives the same steps; a different seed gives a different run', () => {
+    expect(run('365', '7')).toEqual(run('365', '7'));
+    expect(run('365', '7')).not.toEqual(run('365', '8'));
+  });
+
+  it('ends on a real match', () => {
+    const end = last(run('365', '7'));
+    expect(end.line).toBe(7);
+    const found = Object.entries(view(end).states)
+      .filter(([, s]) => s === 'found')
+      .map(([k]) => Number(k));
+    expect(found).toHaveLength(1);
+    expect(view(end).occupied).toContain(found[0]);
+  });
+
+  it('P(match so far) matches the closed form at every step', () => {
+    for (const seed of ['7', '3']) {
+      for (const s of run('365', seed)) {
+        const v = view(s);
+        const k = s.line === 5 ? v.marker - 1 : v.marker; // a fresh draw is not checked yet
+        expect(s.vars['P(match so far)']).toBe(`${(v.curve[k].p * 100).toFixed(1)}%`);
+      }
+    }
+  });
+
+  it('has four presets, the first being the default birthdays', () => {
+    expect(presets.map((p) => p.values.slots)).toEqual(['365', '1000', '10000', '65536']);
+    expect(presets[0].values).toEqual({ slots: '365', seed: birthdayParadox.fields.find((f) => f.key === 'seed')!.defaultValue });
+  });
+
+  it('each preset collides within ±25% of its 50% point', () => {
+    for (const p of presets) {
+      const v = view(last(birthdayParadox.run(birthdayParadox.parse(p.values))));
+      expect(Math.abs(v.marker - v.halfPoint)).toBeLessThanOrEqual(Math.ceil(v.halfPoint * 0.25));
+    }
+  });
+
+  it('large spaces use one step per person', () => {
+    const steps = run('65536', presets[3].values.seed);
+    expect(steps.length).toBeLessThan(view(last(steps)).marker + 5);
+  });
+
+  it('small spaces show draw, check and add for each person', () => {
+    const steps = run('365', '7');
+    expect(steps.length).toBeGreaterThan(view(last(steps)).marker * 3 - 3);
+    expect(steps.slice(1, 4).map((s) => s.line)).toEqual([5, 6, 9]);
+  });
+
+  it('uses the calendar layout only for 365 slots', () => {
+    expect(view(run('365', '1')[0]).layout).toBe('calendar');
+    expect(view(run('1000', '1')[0]).layout).toBe('grid');
+  });
+
+  it('works for a tiny space', () => {
+    const v = view(last(run('2', '1')));
+    expect(v.marker).toBeLessThanOrEqual(3);
+    expect(v.marker).toBeGreaterThanOrEqual(2);
+  });
+
+  it('curve always reaches past the last person, even in a late run', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const v = view(last(run('365', String(seed))));
+      expect(v.curve.length).toBeGreaterThan(v.marker);
+      expect(v.curve.length).toBeGreaterThanOrEqual(58); // at least to the 99% point (57)
+    }
+  });
+
+  it('names the shared slot in the match caption', () => {
+    const steps = run('10000', presets[2].values.seed);
+    const match = steps[steps.length - 2];
+    expect(match.caption).toMatch(/PIN \d{4}/);
+  });
+
+  it('says when the chance passes 50%', () => {
+    const steps = run('365', presets[0].values.seed);
+    const crossing = steps.find((s) => s.line !== 5 && view(s).marker === 23);
+    expect(crossing?.caption).toMatch(/50%/);
+  });
+
+  it('view.checked is marker − 1 only on a fresh draw, so the curve agrees with the caption', () => {
+    for (const [slots, seed] of [['365', '6'], ['65536', '19']])
+      for (const s of run(slots, seed)) expect(view(s).checked).toBe(s.line === 5 ? view(s).marker - 1 : view(s).marker);
+  });
+
+  it('describes a late match honestly', () => {
+    const late = last(run('365', '72'));
+    expect(view(late).marker).toBeGreaterThan(40);
+    expect(late.caption).not.toMatch(/a little past/);
+    expect(late.caption).toMatch(/late/i);
+    const near = last(run('365', '6')); // matches at 24
+    expect(near.caption).not.toMatch(/late/i);
+  });
+
+  it('every caption starts with a capital letter', () => {
+    for (const slots of ['365', '1000', '10000', '65536', '50'])
+      for (const s of run(slots, '3')) expect(s.caption[0]).toBe(s.caption[0].toUpperCase());
+  });
+
+  it('accepts "65,536" and "65 536"', () => {
+    expect(birthdayParadox.parse({ slots: '65,536', seed: '1' }).slots).toBe(65536);
+    expect(birthdayParadox.parse({ slots: '65 536', seed: '1' }).slots).toBe(65536);
+  });
+
+  it('rejects bad slots and seeds with the field named', () => {
+    for (const slots of ['1', '65537', '3.5', 'abc', ''])
+      expect(() => birthdayParadox.parse({ slots, seed: '1' })).toThrow(expect.objectContaining({ field: 'slots' }));
+    expect(() => birthdayParadox.parse({ slots: '365', seed: 'x' })).toThrow(expect.objectContaining({ field: 'seed' }));
   });
 });
