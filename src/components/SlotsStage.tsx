@@ -87,7 +87,10 @@ function DomGrid({ size, stateOf }: { size: number; stateOf: StateOf }) {
   );
 }
 
-/** One pixel per value; the newest and shared values are drawn as large dots. */
+/** Canvas resolution, independent of the slot count, so dots stay crisp. */
+const CANVAS_W = 512;
+
+/** A cell per value; the newest and shared values are drawn as large dots. */
 function CanvasGrid({ view }: { view: SlotsView }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const cols = Math.ceil(Math.sqrt(view.size));
@@ -102,12 +105,34 @@ function CanvasGrid({ view }: { view: SlotsView }) {
     const scale = canvas.width / cols;
     // Canvas pixels per CSS pixel, so dots keep a readable on-screen size.
     const px = canvas.width / (canvas.clientWidth || canvas.width);
-    const dot = Math.max(scale, 2 * px);
 
+    // Paint only real slots: the last row may be partly empty.
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = color('--surface-2');
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = color('--st-sorted');
-    for (const s of view.occupied) ctx.fillRect((s % cols) * scale, Math.floor(s / cols) * scale, dot, dot);
+    const fullRows = Math.floor(view.size / cols);
+    ctx.fillRect(0, 0, canvas.width, fullRows * scale);
+    ctx.fillRect(0, fullRows * scale, (view.size % cols) * scale, scale);
+    // Taken: like the legend swatch (tinted fill, green outline) when cells are big
+    // enough to show it; otherwise a solid dot at least 2 CSS px wide.
+    const sorted = color('--st-sorted');
+    const outlined = scale >= 6 * px;
+    const dot = Math.max(scale, 2 * px);
+    for (const s of view.occupied) {
+      const x = (s % cols) * scale;
+      const y = Math.floor(s / cols) * scale;
+      if (outlined) {
+        ctx.globalAlpha = 0.25;
+        ctx.fillStyle = sorted;
+        ctx.fillRect(x, y, scale, scale);
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = px;
+        ctx.strokeStyle = sorted;
+        ctx.strokeRect(x + px / 2, y + px / 2, scale - px, scale - px);
+      } else {
+        ctx.fillStyle = sorted;
+        ctx.fillRect(x, y, dot, dot);
+      }
+    }
 
     for (const [k, state] of Object.entries(view.states)) {
       const s = Number(k);
@@ -123,7 +148,16 @@ function CanvasGrid({ view }: { view: SlotsView }) {
     }
   }, [view, cols]);
 
-  return <canvas ref={ref} className="slots-canvas" width={cols * 2} height={rows * 2} aria-hidden="true" />;
+  return (
+    <canvas
+      ref={ref}
+      className="slots-canvas"
+      width={CANVAS_W}
+      height={Math.round((CANVAS_W * rows) / cols)}
+      style={{ aspectRatio: `${cols} / ${rows}` }}
+      aria-hidden="true"
+    />
+  );
 }
 
 const W = 320;

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Algorithm, Step } from '../core/types';
 import { useStepPlayer } from '../core/useStepPlayer';
 import { useMediaQuery } from '../core/useMediaQuery';
@@ -18,6 +18,10 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
   const [raw, setRaw] = useState<Record<string, string>>(() => defaultsOf(algo));
   // On phones, lead with the visualization: reading material starts folded.
   const wide = useMediaQuery('(min-width: 900px)');
+  // Say what a preset click did, like the form does after Run.
+  const [presetStatus, setPresetStatus] = useState('');
+  const statusTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(statusTimer.current), []);
 
   const steps: Step[] = useMemo(() => algo.run(algo.parse(raw)), [algo, raw]);
   const player = useStepPlayer(steps.length, steps);
@@ -67,12 +71,20 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
                 type="button"
                 className="preset"
                 aria-pressed={current}
-                onClick={() => setRaw(values)}
+                onClick={() => {
+                  setRaw(values);
+                  setPresetStatus(`${preset.label}: back at step 1.`);
+                  window.clearTimeout(statusTimer.current);
+                  statusTimer.current = window.setTimeout(() => setPresetStatus(''), 4000);
+                }}
               >
                 {preset.label}
               </button>
             );
           })}
+          <p className="sr-only" role="status">
+            {presetStatus}
+          </p>
         </div>
       )}
 

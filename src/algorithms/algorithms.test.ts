@@ -278,6 +278,24 @@ describe('birthday paradox', () => {
       for (const s of run(slots, '3')) expect(s.caption[0]).toBe(s.caption[0].toUpperCase());
   });
 
+  it('rejects seeds too big to be exact, so huge seeds never collapse onto seed 0', () => {
+    for (const seed of ['1e30', String(2 ** 53), '-9007199254740993'])
+      expect(() => birthdayParadox.parse({ slots: '365', seed })).toThrow(expect.objectContaining({ field: 'seed' }));
+    expect(birthdayParadox.parse({ slots: '365', seed: '9007199254740991' }).seed).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  it('accepts thousands separators only in the right places, for both fields', () => {
+    for (const slots of ['6,5536', '1 0 0 0', '65,53,6', ',365'])
+      expect(() => birthdayParadox.parse({ slots, seed: '1' })).toThrow(expect.objectContaining({ field: 'slots' }));
+    expect(birthdayParadox.parse({ slots: '365', seed: '1,000' }).seed).toBe(1000);
+    expect(birthdayParadox.parse({ slots: '365', seed: '-1_000' }).seed).toBe(-1000);
+    expect(birthdayParadox.parse({ slots: '10_000', seed: '1' }).slots).toBe(10000);
+  });
+
+  it('lets the seed field take a minus sign on phone keyboards', () => {
+    expect(birthdayParadox.fields.find((f) => f.key === 'seed')!.inputMode).toBe('text');
+  });
+
   it('accepts "65,536" and "65 536"', () => {
     expect(birthdayParadox.parse({ slots: '65,536', seed: '1' }).slots).toBe(65536);
     expect(birthdayParadox.parse({ slots: '65 536', seed: '1' }).slots).toBe(65536);
