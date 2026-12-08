@@ -1,6 +1,6 @@
 import type { CellState, GridCellState, Step } from '../core/types';
 
-type Key = Exclude<CellState, 'default'> | Exclude<GridCellState, 'default'> | 'wall';
+type Key = Exclude<CellState, 'default'> | Exclude<GridCellState, 'default'> | 'wall' | 'land' | 'water';
 
 const LABELS: Record<Key, string> = {
   compare: 'Comparing',
@@ -15,6 +15,8 @@ const LABELS: Record<Key, string> = {
   visited: 'Done (number = distance)',
   path: 'Shortest path',
   wall: 'Wall',
+  land: 'Land, not visited yet',
+  water: 'Water',
 };
 
 /** Marks shown on top of the colour, so no state relies on colour alone. */
@@ -29,14 +31,15 @@ const ORDER = Object.keys(LABELS) as Key[];
 export function usedStates(steps: Step[]): Key[] {
   const seen = new Set<Key>();
   for (const s of steps) {
-    if (s.view.kind === 'array') {
-      for (const st of Object.values(s.view.states)) if (st && st !== 'default') seen.add(st);
-    } else {
-      for (const row of s.view.cells)
+    const view = s.view;
+    if (view.kind === 'grid') {
+      for (const row of view.cells)
         for (const c of row) {
           if (c.state !== 'default') seen.add(c.state);
-          if (c.type === 'wall') seen.add('wall');
+          if (c.type === 'wall' || c.type === 'land' || c.type === 'water') seen.add(c.type);
         }
+    } else {
+      for (const st of Object.values(view.states)) if (st && st !== 'default') seen.add(st);
     }
   }
   return ORDER.filter((k) => seen.has(k));

@@ -34,14 +34,14 @@ export interface ArrayView {
   pointers: Pointer[];
 }
 
-export type GridCellType = 'open' | 'wall' | 'start' | 'end';
+export type GridCellType = 'open' | 'wall' | 'start' | 'end' | 'land' | 'water';
 export type GridCellState = 'default' | 'queued' | 'visited' | 'current' | 'path';
 
 export interface GridCell {
   type: GridCellType;
   state: GridCellState;
-  /** distance from start, once known */
-  dist?: number;
+  /** Number shown in the cell: distance for BFS, island number for DFS. */
+  value?: number;
 }
 
 export interface GridView {
@@ -49,7 +49,17 @@ export interface GridView {
   cells: GridCell[][];
 }
 
-export type View = ArrayView | GridView;
+/** A DP table. `cells[r][c]` is null until filled in. */
+export interface TableView {
+  kind: 'table';
+  rowHeaders: string[];
+  colHeaders: string[];
+  cells: (number | string | null)[][];
+  /** keyed by `${row},${col}` */
+  states: Partial<Record<string, CellState>>;
+}
+
+export type View = ArrayView | GridView | TableView;
 
 export interface Step {
   view: View;
@@ -72,7 +82,7 @@ export interface InputField {
 export interface Algorithm<I = unknown> {
   id: string;
   name: string;
-  category: 'Searching' | 'Sorting' | 'Arrays' | 'Graphs';
+  category: 'Searching' | 'Sorting' | 'Arrays' | 'Graphs' | 'Dynamic Programming';
   difficulty: 'Easy' | 'Medium' | 'Hard';
   complexity: { time: string; space: string };
   /** One line: what problem it solves. */
@@ -83,7 +93,7 @@ export interface Algorithm<I = unknown> {
   code: string[];
   fields: InputField[];
   /** Override colour-key labels where the default wording would mislead for this algorithm. */
-  legend?: Partial<Record<CellState, string>>;
+  legend?: Partial<Record<CellState | GridCellState | GridCellType, string>>;
   /** Turn raw field text into typed input. Throw an InputError (naming the field) with a friendly message on bad input. */
   parse: (raw: Record<string, string>) => I;
   run: (input: I) => Step[];

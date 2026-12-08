@@ -218,8 +218,12 @@ main:focus {
   }
   .sidebar .menu-toggle {
     display: inline-flex;
-    max-width: 60%;
+    /* stay on the brand's row: brand is ~180px wide */
+    max-width: calc(100% - 196px);
     font-weight: 500;
+  }
+  .menu-toggle svg {
+    flex: none;
   }
   .menu-toggle span {
     overflow: hidden;
@@ -653,38 +657,45 @@ main:focus {
   font: 600 clamp(11px, calc(var(--cell) * 0.32), 17px) var(--font-mono);
 }
 
-.state-compare .array-box {
+.state-compare .array-box,
+.tcell.state-compare {
   border-style: dashed;
   border-color: var(--st-compare);
   background: color-mix(in srgb, var(--st-compare) 28%, var(--surface-2));
 }
-.state-active .array-box {
+.state-active .array-box,
+.tcell.state-active {
   /* "picked up": lifted and thick-bordered */
   transform: translateY(-8px);
   border-width: 3px;
   border-color: var(--st-active);
   background: color-mix(in srgb, var(--st-active) 30%, var(--surface-2));
 }
-.state-swap .array-box {
+.state-swap .array-box,
+.tcell.state-swap {
   border-color: var(--st-swap);
   background: color-mix(in srgb, var(--st-swap) 30%, var(--surface-2));
 }
-.state-window .array-box {
+.state-window .array-box,
+.tcell.state-window {
   border-top-width: 6px;
   border-color: var(--st-window);
   background: color-mix(in srgb, var(--st-window) 30%, var(--surface-2));
 }
-.state-sorted .array-box {
+.state-sorted .array-box,
+.tcell.state-sorted {
   border-color: color-mix(in srgb, var(--st-sorted) 60%, var(--border-strong));
   background: color-mix(in srgb, var(--st-sorted) 22%, var(--surface-2));
 }
-.state-found .array-box {
+.state-found .array-box,
+.tcell.state-found {
   border-color: var(--st-found);
   background: var(--st-found);
   color: var(--on-accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-found) 35%, transparent);
 }
-.state-dim .array-box {
+.state-dim .array-box,
+.tcell.state-dim {
   /* readable (7:1) but clearly out of play */
   background: transparent;
   border-style: dotted;
@@ -767,6 +778,13 @@ main:focus {
   background: #0b1020;
   background-image: repeating-linear-gradient(45deg, #1e293b 0 3px, transparent 3px 8px);
 }
+.grid-cell.type-land {
+  background: #4a4128;
+}
+.grid-cell.type-water {
+  background-color: #0d2a45;
+  background-image: repeating-linear-gradient(0deg, rgb(56 189 248 / 0.14) 0 2px, transparent 2px 8px);
+}
 .grid-cell.gstate-queued {
   background: color-mix(in srgb, var(--st-compare) 30%, var(--surface-2));
   outline: 2px dashed var(--st-compare);
@@ -788,6 +806,58 @@ main:focus {
 .grid-cell.type-start,
 .grid-cell.type-end {
   box-shadow: inset 0 0 0 2px var(--text);
+}
+
+/* ---------- DP table ---------- */
+.dp-table {
+  --size: min(46px, calc((100cqw - 8px) / var(--cols) - 4px));
+  border-collapse: separate;
+  border-spacing: 4px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  margin-top: 8px; /* room for corner badges */
+}
+.dp-table th,
+.dp-table td {
+  width: var(--size);
+  min-width: var(--size);
+  height: var(--size);
+  padding: 0;
+  text-align: center;
+}
+.dp-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+  transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+.dp-table tbody th {
+  width: auto;
+  padding: 0 var(--space-2);
+  text-align: right;
+}
+.dp-table th.state-window {
+  color: var(--text);
+  background: color-mix(in srgb, var(--st-window) 45%, transparent);
+  box-shadow: inset 0 -3px 0 var(--st-window);
+}
+.tcell {
+  position: relative;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 2px solid var(--border-strong);
+  font-size: clamp(11px, calc(var(--size) * 0.34), 16px);
+  font-weight: 600;
+  transition: background-color var(--dur-fast), border-color var(--dur-fast);
+}
+.tcell.is-empty:not(.state-active) {
+  background: transparent;
+  border: 1px dashed var(--border);
+}
+/* cells don't lift like array items; the thick border is enough */
+.tcell.state-active {
+  transform: none;
 }
 
 /* ---------- Controls ---------- */
@@ -917,6 +987,14 @@ main:focus {
 .swatch--visited {
   border-color: transparent;
   background: color-mix(in srgb, var(--st-active) 30%, var(--surface-2));
+}
+.swatch--land {
+  border-color: transparent;
+  background: #4a4128;
+}
+.swatch--water {
+  border-color: transparent;
+  background: repeating-linear-gradient(0deg, rgb(56 189 248 / 0.35) 0 2px, #0d2a45 2px 5px);
 }
 .swatch--wall {
   background: repeating-linear-gradient(45deg, #475569 0 2px, #0b1020 2px 5px);

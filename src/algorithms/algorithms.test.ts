@@ -8,6 +8,9 @@ import { insertionSort } from './insertionSort';
 import { mergeSort } from './mergeSort';
 import { quickSort } from './quickSort';
 import { bfsGrid } from './bfsGrid';
+import { dfsIslands } from './dfsIslands';
+import { houseRobber } from './houseRobber';
+import { lcs } from './lcs';
 import type { ArrayView, Step } from '../core/types';
 
 const defaults = (fields: { key: string; defaultValue: string }[]) =>
@@ -106,6 +109,62 @@ describe('bfs grid', () => {
   });
   it('rejects a grid without E', () => {
     expect(() => bfsGrid.parse({ grid: 'S . .' })).toThrow(/E/);
+  });
+});
+
+describe('dfs islands', () => {
+  const count = (grid: string) => last(dfsIslands.run(dfsIslands.parse({ grid }))).vars.answer;
+  it('counts the default grid', () => {
+    expect(count(dfsIslands.fields[0].defaultValue)).toBe(4);
+  });
+  it('treats diagonal neighbours as separate islands', () => {
+    expect(count('1 0\n0 1')).toBe(2);
+  });
+  it('handles all water and one big island', () => {
+    expect(count('0 0\n0 0')).toBe(0);
+    expect(count('1 1 1\n1 0 1\n1 1 1')).toBe(1);
+  });
+  it('rejects other characters', () => {
+    expect(() => dfsIslands.parse({ grid: '1 2' })).toThrow(/Unknown/);
+  });
+});
+
+describe('house robber', () => {
+  const best = (nums: string) => last(houseRobber.run(houseRobber.parse({ nums }))).vars.answer;
+  it.each([
+    ['2, 7, 9, 3, 1, 5', 16],
+    ['1, 2, 3, 1', 4],
+    ['2, 1, 1, 2', 4],
+    ['5', 5],
+    ['0, 0', 0],
+  ])('rob [%s] = %i', (nums, want) => {
+    expect(best(nums)).toBe(want);
+  });
+  it('rejects negative money', () => {
+    expect(() => houseRobber.parse({ nums: '1, -2' })).toThrow(/negative/);
+  });
+});
+
+describe('longest common subsequence', () => {
+  const run = (a: string, b: string) => last(lcs.run(lcs.parse({ a, b }))).vars;
+  it.each([
+    ['ABCBDA', 'BDCABA', 4],
+    ['abcde', 'ace', 3],
+    ['abc', 'def', 0],
+    ['same', 'same', 4],
+  ])('lcs(%s, %s) = %i', (a, b, want) => {
+    const v = run(a, b);
+    expect(v.answer).toBe(want);
+    expect(String(v.lcs).replace('(none)', '')).toHaveLength(want);
+  });
+  it('traced letters are a subsequence of both words', () => {
+    const isSub = (sub: string, w: string) => {
+      let i = 0;
+      for (const ch of w) if (ch === sub[i]) i++;
+      return i === sub.length;
+    };
+    const v = run('ABCBDA', 'BDCABA');
+    expect(isSub(String(v.lcs), 'ABCBDA') && isSub(String(v.lcs), 'BDCABA')).toBe(true);
   });
 });
 

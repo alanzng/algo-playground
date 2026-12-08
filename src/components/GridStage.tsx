@@ -13,7 +13,7 @@ export function GridStage({ view }: { view: GridView }) {
     >
       {view.cells.flatMap((row, r) =>
         row.map((cell, c) => {
-          const text = cell.type === 'start' ? 'S' : cell.type === 'end' ? 'E' : cell.type === 'wall' ? '' : (cell.dist ?? '');
+          const text = cell.type === 'start' ? 'S' : cell.type === 'end' ? 'E' : cell.type === 'wall' ? '' : (cell.value ?? '');
           return (
             <div key={`${r}-${c}`} className={`grid-cell type-${cell.type} gstate-${cell.state}`} title={`(${r},${c})`}>
               {text}

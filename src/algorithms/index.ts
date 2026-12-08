@@ -7,11 +7,14 @@ import { insertionSort } from './insertionSort';
 import { mergeSort } from './mergeSort';
 import { quickSort } from './quickSort';
 import { bfsGrid } from './bfsGrid';
+import { dfsIslands } from './dfsIslands';
+import { houseRobber } from './houseRobber';
+import { lcs } from './lcs';
 
 /** Add a new algorithm here and it shows up in the sidebar and home page. */
-export const algorithms = [binarySearch, twoPointers, slidingWindow, bubbleSort, insertionSort, mergeSort, quickSort, bfsGrid] as Algorithm[];
+export const algorithms = [binarySearch, twoPointers, slidingWindow, bubbleSort, insertionSort, mergeSort, quickSort, bfsGrid, dfsIslands, houseRobber, lcs] as Algorithm[];
 
-export const categories = ['Searching', 'Arrays', 'Sorting', 'Graphs'] as const;
+export const categories = ['Searching', 'Arrays', 'Sorting', 'Graphs', 'Dynamic Programming'] as const;
 
 export function findAlgorithm(id: string): Algorithm | undefined {
   return algorithms.find((a) => a.id === id);

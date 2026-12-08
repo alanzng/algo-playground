@@ -111,7 +111,7 @@ export const bfsGrid: Algorithm<Input> = {
           if (queued.has(k)) state = 'queued';
           if (extra.current && key(extra.current) === k) state = 'current';
           if (pathSet.has(k)) state = 'path';
-          return { type, state, dist: dist.get(k) };
+          return { type, state, value: dist.get(k) };
         }),
       );
       const shown = queue.slice(0, 6).map(fmt).join(' ');

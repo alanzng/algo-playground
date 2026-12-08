@@ -22,6 +22,9 @@ You control the pace: step forward and back, scrub, or press play. You can also 
 | Sorting   | Merge Sort                         | O(n log n)    |
 | Sorting   | Quick Sort                         | O(n log n) avg, O(n²) worst |
 | Graphs    | Shortest Path in a Grid (BFS)      | O(rows·cols)  |
+| Graphs    | Number of Islands (DFS)            | O(rows·cols)  |
+| Dynamic Programming | House Robber (1D DP)     | O(n)          |
+| Dynamic Programming | Longest Common Subsequence (2D DP) | O(m·n) |
 
 ## Run it
 
@@ -42,7 +45,7 @@ An algorithm runs **once** on the input and records a list of `Step`s. The playe
 
 ```ts
 interface Step {
-  view: ArrayView | GridView; // what to draw
+  view: ArrayView | GridView | TableView; // what to draw
   line: number;               // 1-based line in the code panel
   caption: string;            // one plain-language sentence
   vars: Record<string, string | number | boolean>;
@@ -54,7 +57,7 @@ src/
   core/types.ts           Step, View and Algorithm types
   core/useStepPlayer.ts   play / pause / step / keyboard
   algorithms/             one file per algorithm + tests
-  components/             ArrayStage, GridStage, CodePanel, Controls, ...
+  components/             ArrayStage, GridStage, TableStage, CodePanel, Controls, ...
 ```
 
 ## Add an algorithm

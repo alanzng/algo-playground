@@ -4,6 +4,7 @@ import { useStepPlayer } from '../core/useStepPlayer';
 import { useMediaQuery } from '../core/useMediaQuery';
 import { ArrayStage } from './ArrayStage';
 import { GridStage } from './GridStage';
+import { TableStage } from './TableStage';
 import { CodePanel } from './CodePanel';
 import { Controls } from './Controls';
 import { InputForm } from './InputForm';
@@ -73,8 +74,10 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
           <div className="stage">
             {step.view.kind === 'array' ? (
               <ArrayStage view={step.view} pointerRows={pointerRows} />
-            ) : (
+            ) : step.view.kind === 'grid' ? (
               <GridStage view={step.view} />
+            ) : (
+              <TableStage view={step.view} />
             )}
           </div>
 
