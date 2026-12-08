@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 
 export function CodePanel({ code, line }: { code: string[]; line: number }) {
   const activeRef = useRef<HTMLDivElement>(null);
@@ -25,7 +25,8 @@ export function CodePanel({ code, line }: { code: string[]; line: number }) {
               <span className="code-no" aria-hidden="true">
                 {i + 1}
               </span>
-              <code>{text || ' '}</code>
+              {/* --indent: a wrapped line continues under its own indentation, plus a hanging step */}
+              <code style={{ '--indent': `${text.length - text.trimStart().length}ch` } as CSSProperties}>{text || ' '}</code>
             </div>
           );
         })}

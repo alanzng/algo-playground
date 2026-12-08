@@ -21,6 +21,9 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
   const [raw, setRaw] = useState<Record<string, string>>(() => defaultsOf(algo));
   // On phones, lead with the visualization: reading material starts folded.
   const wide = useMediaQuery('(min-width: 900px)');
+  // With the code beside the stage, lead with the stage: the idea moves to the
+  // top of the side column and the input form below the workspace.
+  const roomy = useMediaQuery('(min-width: 1101px)');
   // Say what a preset click did, like the form does after Run.
   const [presetStatus, setPresetStatus] = useState('');
   const statusTimer = useRef<number | undefined>(undefined);
@@ -45,6 +48,23 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
 
   const legendKeys = useMemo(() => usedStates(steps), [steps]);
   const codeLine = algo.code[step.line - 1]?.trim();
+
+  const idea = (
+    <details className="disclosure idea" open={wide} key={`idea-${wide}`}>
+      <summary>The idea</summary>
+      <ul>
+        {algo.idea.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+    </details>
+  );
+  const input = (
+    <details className="disclosure try-input" open={wide} key={`input-${wide}`}>
+      <summary>Try your own input</summary>
+      <InputForm algo={algo} values={raw} onApply={setRaw} onReset={() => setRaw(defaultsOf(algo))} />
+    </details>
+  );
 
   return (
     <article className="algo">
@@ -91,19 +111,8 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
         </div>
       )}
 
-      <details className="disclosure idea" open={wide} key={`idea-${wide}`}>
-        <summary>The idea</summary>
-        <ul>
-          {algo.idea.map((t) => (
-            <li key={t}>{t}</li>
-          ))}
-        </ul>
-      </details>
-
-      <details className="disclosure try-input" open={wide} key={`input-${wide}`}>
-        <summary>Try your own input</summary>
-        <InputForm algo={algo} values={raw} onApply={setRaw} onReset={() => setRaw(defaultsOf(algo))} />
-      </details>
+      {!roomy && idea}
+      {!roomy && input}
 
       <div className="workspace">
         <section className="panel stage-panel" aria-label="Visualization">
@@ -138,6 +147,7 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
         </section>
 
         <div className="side">
+          {roomy && idea}
           <CodePanel code={algo.code} line={step.line} />
           <section className="panel vars-panel" aria-label="Variables">
             <h2 className="panel-title">Variables</h2>
@@ -156,6 +166,8 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
           </section>
         </div>
       </div>
+
+      {roomy && input}
 
       <p className="kbd-hint">
         Keyboard: <kbd>←</kbd> <kbd>→</kbd> step · <kbd>Space</kbd> play/pause · <kbd>Home</kbd> <kbd>End</kbd> jump ·{' '}
