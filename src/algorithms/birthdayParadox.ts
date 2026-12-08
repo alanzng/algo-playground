@@ -1,5 +1,5 @@
 import type { Algorithm, CellState, SlotsView, Step } from '../core/types';
-import { InputError, parseInteger } from '../core/parse';
+import { InputError, parseGrouped, parseSeed } from '../core/parse';
 import { makeRng } from '../core/random';
 import { BIG_SPACES, matchCurve, peopleFor, slotLabel } from './birthdayMath';
 
@@ -18,13 +18,6 @@ const SEEDS = { birthdays: '6', buckets: '31', pins: '37', ids: '19' };
 const pct = (p: number) => `${(p * 100).toFixed(1)}%`;
 const pairs = (k: number) => (k * (k - 1)) / 2;
 const fmt = (n: number) => n.toLocaleString('en-US');
-/** A whole number, allowing thousands separators only in groups of three: 65,536 / 65 536 / 10_000. */
-function parseGrouped(text: string, field: string, label: string): number {
-  const t = text.trim();
-  const plain = /^-?\d{1,3}([,\s_]\d{3})+$/.test(t) ? t.replace(/[,\s_]/g, '') : t;
-  return parseInteger(plain, field, label);
-}
-
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export const birthdayParadox: Algorithm<Input> = {
@@ -66,10 +59,7 @@ export const birthdayParadox: Algorithm<Input> = {
     const slots = parseGrouped(raw.slots, 'slots', 'Possible values');
     if (slots < 2 || slots > MAX_SLOTS)
       throw new InputError(`Possible values must be from 2 to ${fmt(MAX_SLOTS)}, so the run fits on screen.`, 'slots');
-    const seed = parseGrouped(raw.seed, 'seed', 'Random seed');
-    if (!Number.isSafeInteger(seed))
-      throw new InputError('Random seed is too big. Keep it within ±9 quadrillion so every seed gives its own run.', 'seed');
-    return { slots, seed };
+    return { slots, seed: parseSeed(raw.seed) };
   },
   run: ({ slots, seed }) => {
     // Draw first, so the curve can be sized to cover the whole run.
