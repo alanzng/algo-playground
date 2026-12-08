@@ -1107,8 +1107,9 @@ kbd {
   background: color-mix(in srgb, var(--accent) 18%, var(--surface));
 }
 .preset[aria-pressed='true']::before {
-  content: '✓ ';
+  content: '✓ ' / ''; /* aria-pressed already says it; don't read "check mark" too */
 }
+
 
 /* ---------- Slots (birthday paradox) ---------- */
 .slots-stage {
@@ -1138,13 +1139,14 @@ kbd {
 
 /* one month per row, 31 columns, cells sized to the stage */
 .slots-calendar {
-  --cell: clamp(7px, calc((min(100cqw, 560px) - 40px) / 31 - 2px), 13px);
+  /* a row is 28px name + 31 × (cell + 2px gap), which fits the stage down to ~220px */
+  --cell: clamp(4px, calc((min(100cqw, 560px) - 30px) / 31 - 2px), 13px);
   display: grid;
   gap: 2px;
 }
 .slots-month {
   display: grid;
-  grid-template-columns: 30px repeat(31, var(--cell));
+  grid-template-columns: 28px repeat(31, var(--cell));
   gap: 2px;
   align-items: center;
 }
@@ -1170,7 +1172,9 @@ kbd {
   transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 .slot--taken {
-  background: color-mix(in srgb, var(--st-sorted) 55%, var(--surface-2));
+  /* same look as the legend's "Taken" swatch: tinted fill, green outline */
+  background: color-mix(in srgb, var(--st-sorted) 25%, var(--surface-2));
+  box-shadow: inset 0 0 0 1px var(--st-sorted);
 }
 .slot--active {
   background: var(--st-active);
@@ -1188,9 +1192,7 @@ kbd {
 }
 .slots-canvas {
   width: min(256px, 70cqw);
-  aspect-ratio: 1;
   border-radius: var(--radius-sm);
-  image-rendering: pixelated;
 }
 
 .slots-curve {
