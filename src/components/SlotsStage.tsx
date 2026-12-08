@@ -12,15 +12,14 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  * Layout is fixed for a run, so the stage keeps its height while stepping.
  */
 export function SlotsStage({ view }: { view: SlotsView }) {
-  const { size, occupied, states, curve, marker } = view;
+  const { size, occupied, states, curve, checked } = view;
   const taken = new Set(occupied);
   const stateOf = (slot: number): CellState | 'taken' | 'default' => states[slot] ?? (taken.has(slot) ? 'taken' : 'default');
 
   const special = Object.entries(states).map(([k, s]) => ({ slot: Number(k), state: s as CellState }));
   const found = special.find((s) => s.state === 'found');
   const active = special.find((s) => s.state === 'active');
-  const checked = active ? marker - 1 : marker;
-  const p = curve[Math.max(0, checked)].p;
+  const p = curve[checked].p;
 
   const readout = found
     ? `${STATE_MARK.found} Shared: ${slotLabel(size, found.slot)}`
@@ -46,7 +45,7 @@ export function SlotsStage({ view }: { view: SlotsView }) {
           {readout}
         </p>
       </div>
-      <Curve view={view} checked={checked} />
+      <Curve view={view} />
     </div>
   );
 }
@@ -131,13 +130,13 @@ const W = 320;
 const H = 210;
 const PAD = { l: 44, r: 12, t: 14, b: 34 };
 
-function Curve({ view, checked }: { view: SlotsView; checked: number }) {
-  const { curve, halfPoint } = view;
+function Curve({ view }: { view: SlotsView }) {
+  const { curve, halfPoint, checked } = view;
   const maxN = curve.length - 1;
   const x = (n: number) => PAD.l + (n / maxN) * (W - PAD.l - PAD.r);
   const y = (p: number) => H - PAD.b - p * (H - PAD.t - PAD.b);
   const line = (pts: typeof curve) => pts.map((pt) => `${x(pt.n).toFixed(1)},${y(pt.p).toFixed(1)}`).join(' ');
-  const here = curve[Math.max(0, checked)];
+  const here = curve[checked];
 
   return (
     <svg className="slots-curve" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">

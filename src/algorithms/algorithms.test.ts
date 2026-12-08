@@ -259,6 +259,20 @@ describe('birthday paradox', () => {
     expect(crossing?.caption).toMatch(/50%/);
   });
 
+  it('view.checked is marker − 1 only on a fresh draw, so the curve agrees with the caption', () => {
+    for (const [slots, seed] of [['365', '6'], ['65536', '19']])
+      for (const s of run(slots, seed)) expect(view(s).checked).toBe(s.line === 5 ? view(s).marker - 1 : view(s).marker);
+  });
+
+  it('describes a late match honestly', () => {
+    const late = last(run('365', '72'));
+    expect(view(late).marker).toBeGreaterThan(40);
+    expect(late.caption).not.toMatch(/a little past/);
+    expect(late.caption).toMatch(/late/i);
+    const near = last(run('365', '6')); // matches at 24
+    expect(near.caption).not.toMatch(/late/i);
+  });
+
   it('every caption starts with a capital letter', () => {
     for (const slots of ['365', '1000', '10000', '65536', '50'])
       for (const s of run(slots, '3')) expect(s.caption[0]).toBe(s.caption[0].toUpperCase());

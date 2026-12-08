@@ -90,6 +90,7 @@ export const birthdayParadox: Algorithm<Input> = {
         states,
         curve,
         marker,
+        checked,
         halfPoint,
       };
       steps.push({
@@ -126,12 +127,15 @@ export const birthdayParadox: Algorithm<Input> = {
           { [b]: 'found' },
           b,
         );
+        const near = Math.ceil(halfPoint * 0.25);
         const verdict =
-          k < halfPoint
-            ? `A lucky early match after ${k} people; the 50% point is ${halfPoint}.`
-            : k === halfPoint
-              ? `A match after ${k} people, right at the 50% point.`
-              : `A match after ${k} people, a little past the 50% point at ${halfPoint}.`;
+          k === halfPoint
+            ? `A match after ${k} people, right at the 50% point.`
+            : Math.abs(k - halfPoint) <= near
+              ? `A match after ${k} people, close to the 50% point at ${halfPoint}.`
+              : k < halfPoint
+                ? `A lucky early match after ${k} people; the 50% point is ${halfPoint}.`
+                : `A late match after ${k} people: by then the chance of a match was ${pct(curve[k].p)}, against 50% at ${halfPoint}.`;
         push(7, `${verdict} The same maths gives a 32-bit hash a 50% chance of a collision after ~77,000 items.`, k, k, { [b]: 'found' }, b);
         break;
       }

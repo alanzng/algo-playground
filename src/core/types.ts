@@ -76,6 +76,8 @@ export interface SlotsView {
   curve: { n: number; p: number }[];
   /** People drawn so far, including the current one. */
   marker: number;
+  /** People already compared with everyone before them: the curve point to show. */
+  checked: number;
   /** Fewest people for a 50% chance of a match. */
   halfPoint: number;
 }
