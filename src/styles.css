@@ -129,6 +129,8 @@ kbd,
   padding: var(--space-5) var(--space-4);
   border-right: 1px solid var(--border);
   background: #0c1324;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 .sidebar-top {
@@ -182,7 +184,13 @@ kbd,
   border-color: var(--border-strong);
   color: var(--text);
 }
+.search-btn--panel span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .search-btn--panel kbd {
+  flex: none;
   margin-left: auto;
 }
 .bar-actions {
@@ -221,6 +229,8 @@ kbd,
   background: var(--surface-2);
 }
 .sidebar--collapsed .sidebar-panel {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
   position: fixed;
   inset: 0 auto 0 0;
   width: 280px;
@@ -286,8 +296,10 @@ kbd,
 
 main {
   padding: var(--space-6) var(--space-6) var(--space-7);
-  max-width: 1280px;
+  max-width: 1600px;
   width: 100%;
+  /* centred in the space beside the sidebar, so wide screens have no empty strip on one side */
+  margin-inline: auto;
 }
 main:focus {
   outline: none;
@@ -486,6 +498,17 @@ main:focus {
 }
 .try-input {
   margin-bottom: var(--space-4);
+}
+/* wide screens: the idea heads the side column, the input form follows the workspace */
+.side > .disclosure {
+  margin: 0;
+}
+.algo-header + .workspace,
+.algo-header + .presets {
+  margin-top: var(--space-5);
+}
+.workspace + .try-input {
+  margin: var(--space-4) 0 0;
 }
 @media (max-width: 900px) {
   .idea {
@@ -1128,7 +1151,13 @@ main:focus {
   transition: background-color var(--dur-fast);
 }
 .code-line code {
-  white-space: pre;
+  flex: 1;
+  min-width: 0;
+  /* long lines wrap instead of scrolling sideways, hanging under their own indent */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-left: calc(var(--indent, 0ch) + 4ch);
+  text-indent: calc(-1 * (var(--indent, 0ch) + 4ch));
 }
 .code-no {
   flex: none;
