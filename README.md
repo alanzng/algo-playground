@@ -1,0 +1,70 @@
+# Algo Playground
+
+Step through common coding-interview algorithms one line at a time.
+
+Each step:
+- shows the data (array, grid) with colours for what is being compared, moved or ruled out
+- highlights the line of Python that is running
+- lists the variables worth watching
+- explains in one plain sentence what just happened and why
+
+You control the pace: step forward and back, scrub, or press play. You can also type your own input.
+
+## Algorithms
+
+| Category  | Algorithm                          | Time          |
+|-----------|------------------------------------|---------------|
+| Searching | Binary Search                      | O(log n)      |
+| Arrays    | Two Sum (Two Pointers)             | O(n)          |
+| Arrays    | Max Sum Subarray (Sliding Window)  | O(n)          |
+| Sorting   | Bubble Sort                        | O(n²)         |
+| Sorting   | Insertion Sort                     | O(n²)         |
+| Graphs    | Shortest Path in a Grid (BFS)      | O(rows·cols)  |
+
+## Run it
+
+```bash
+npm install
+npm run dev       # http://localhost:5173
+npm test          # algorithm tests
+npm run build     # static site in dist/
+```
+
+Pushing to `main` deploys the site to GitHub Pages (`.github/workflows/deploy.yml`). One-time setup: in the repo's **Settings → Pages**, set **Source** to **GitHub Actions**.
+
+Keyboard: `←` `→` step, `Space` play/pause, `Home` `End` jump to start/end.
+
+## How it works
+
+An algorithm runs **once** on the input and records a list of `Step`s. The player only moves an index through that list, so stepping backwards is free and every frame is reproducible.
+
+```ts
+interface Step {
+  view: ArrayView | GridView; // what to draw
+  line: number;               // 1-based line in the code panel
+  caption: string;            // one plain-language sentence
+  vars: Record<string, string | number | boolean>;
+}
+```
+
+```
+src/
+  core/types.ts           Step, View and Algorithm types
+  core/useStepPlayer.ts   play / pause / step / keyboard
+  algorithms/             one file per algorithm + tests
+  components/             ArrayStage, GridStage, CodePanel, Controls, ...
+```
+
+## Add an algorithm
+
+1. Create `src/algorithms/myAlgo.ts` exporting an `Algorithm` (see `binarySearch.ts` for a short example):
+   - `code`: the Python source, one string per line
+   - `fields` + `parse`: the editable inputs; throw an `Error` with a friendly message on bad input
+   - `run`: execute the algorithm and `push` a `Step` at every line worth seeing
+2. Register it in `src/algorithms/index.ts`.
+3. Add a correctness test in `src/algorithms/algorithms.test.ts`. Every registered algorithm is also checked automatically for valid line numbers and captions.
+
+Tips for steps that are easy to follow:
+- Write captions that say **why**, not only what: "7 < 23, so everything left of mid is too small".
+- Record a step *before* a decision (show the comparison) and *after* it (show the result).
+- Use `ids` on array views when elements move, so they slide rather than jump.
