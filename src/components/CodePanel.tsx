@@ -61,7 +61,7 @@ export function CodePanel({
     <section className="panel code-panel" aria-label="Code">
       <h2 className="panel-title">Code (Python)</h2>
       {tabs && (
-        <div className="code-tabs" role="tablist" aria-label="Code">
+        <div className="code-tabs" role="tablist" aria-label="Code tabs">
           {tabs.map((t, i) => (
             <button
               key={t.label}
