@@ -226,3 +226,20 @@ describe('lsm model', () => {
     }
   });
 });
+
+describe('lsm liveOnDisk', () => {
+  it('excludes memtable-only keys, counts overwritten keys with an older disk copy, excludes deleted keys', () => {
+    const l = new Lsm();
+    expect(l.costs().liveOnDisk).toBe(0);
+    [1, 2, 3, 4].forEach((k) => l.put(k)); // flushed: 1-4 on disk
+    expect(l.costs().liveOnDisk).toBe(4);
+    l.put(9); // memtable only
+    expect(l.costs().liveKeys).toBe(5);
+    expect(l.costs().liveOnDisk).toBe(4);
+    l.put(2); // overwritten in memtable, older copy on disk
+    expect(l.costs().liveOnDisk).toBe(4);
+    l.delete(3); // newest version is a tombstone
+    expect(l.costs().liveOnDisk).toBe(3);
+    expect(l.costs().liveKeys).toBe(4);
+  });
+});

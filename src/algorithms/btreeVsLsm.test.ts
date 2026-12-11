@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { btreeVsLsm, MAX_OPS } from './btreeVsLsm';
+import { BTREE_LINE, btreeVsLsm, MAX_OPS } from './btreeVsLsm';
 import { codeFor } from '../core/code';
 import type { InputError } from '../core/parse';
 import type { Algorithm, Costs, Step, StorageView } from '../core/types';
@@ -15,7 +15,7 @@ const ratio = (c: Costs, k: 'wa' | 'get' | 'scan' | 'space') =>
       ? c.getReads / c.gets
       : k === 'scan'
         ? c.scanReads / c.scans
-        : c.slotsOnDisk / c.liveKeys;
+        : c.slotsOnDisk / c.liveOnDisk;
 const view = (s: Step) => s.view as StorageView;
 
 describe('btree vs lsm: parsing', () => {
@@ -71,12 +71,29 @@ describe('btree vs lsm: steps', () => {
   });
   it('omits summary rows with no gets, no scans or no live keys', () => {
     expect(final('put 1, delete 1').summary!.map((r) => r.metric)).toEqual(['Write amplification']);
-    expect(final('put 1, get 1, scan 0-5').summary!.map((r) => r.metric)).toEqual([
+    expect(final('put 1, put 2, put 3, put 4, get 1, scan 0-5').summary!.map((r) => r.metric)).toEqual([
       'Write amplification',
       'Pages read per get',
       'Pages per scan',
       'Space amplification',
     ]);
+  });
+  it('has no space row while every live key is still in the memtable', () => {
+    expect(final('put 1, put 2, get 1').summary!.map((r) => r.metric)).toEqual(['Write amplification', 'Pages read per get']);
+    expect(run('put 1, put 2, get 1').every((s) => s.vars.side !== 'LSM-tree' || s.vars.space === '—')).toBe(true);
+  });
+  it('B-tree steps show the tree and counters from before a split until the split step', () => {
+    const steps = run('put 1, put 2, put 3, put 4');
+    const overflow = steps.find((s) => s.caption.startsWith('Put 4: leaf page b0 is full'))!;
+    const v = view(overflow);
+    expect(v.btree).toEqual([[{ id: 0, keys: [1, 2, 3, 4] }]]);
+    expect(v.counters.btree.pagesWritten).toBe(3);
+    expect(v.counters.btree.slotsOnDisk).toBe(3);
+    expect(overflow.line).toBe(BTREE_LINE.overflow);
+    const split = steps.find((s) => s.caption.startsWith('Split'))!;
+    expect(view(split).btree.length).toBe(2);
+    expect(view(split).counters.btree.pagesWritten).toBe(6);
+    expect(split.caption).toMatch(/copied up/);
   });
   it('an empty scan is fine', () => {
     expect(() => run('put 1, scan 50-60')).not.toThrow();
@@ -89,7 +106,7 @@ describe('btree vs lsm: steps', () => {
     const steps = run(preset('Write-heavy'));
     const v = view(last(steps));
     expect(v.summary!.length).toBeGreaterThan(0);
-    expect(last(steps).caption).toMatch(/Write amplification/);
+    for (const r of v.summary!) expect(last(steps).caption).toContain(r.metric);
   });
 });
 
@@ -98,6 +115,13 @@ describe('btree vs lsm: presets tell their stories', () => {
     expect(btreeVsLsm.presets!.map((p) => p.label)).toEqual(['Write-heavy', 'Read-heavy', 'Updates', 'Range scans']);
     expect(btreeVsLsm.presets![0].values.ops).toBe(btreeVsLsm.fields[0].defaultValue);
     for (const p of btreeVsLsm.presets!) expect(() => btreeVsLsm.parse(p.values)).not.toThrow();
+  });
+  it('LSM space amplification is never below 1 at any step of any preset', () => {
+    for (const p of btreeVsLsm.presets!)
+      for (const s of run(p.values.ops)) {
+        const c = view(s).counters.lsm;
+        if (c.liveOnDisk > 0) expect(ratio(c, 'space')).toBeGreaterThanOrEqual(1);
+      }
   });
   it('Write-heavy: LSM write amplification is lower', () => {
     const v = final(preset('Write-heavy'));
@@ -114,7 +138,7 @@ describe('btree vs lsm: presets tell their stories', () => {
     expect(
       steps.some((s) => {
         const c = view(s).counters;
-        return c.lsm.liveKeys > 0 && ratio(c.lsm, 'space') > ratio(c.btree, 'space');
+        return c.lsm.liveOnDisk > 0 && c.btree.liveOnDisk > 0 && ratio(c.lsm, 'space') > ratio(c.btree, 'space');
       }),
     ).toBe(true);
   });

@@ -250,4 +250,6 @@ export interface Costs {
   scanReads: number;
   slotsOnDisk: number;
   liveKeys: number;
+  /** Live keys that have at least one entry in a disk file (the memtable does not count). */
+  liveOnDisk: number;
 }

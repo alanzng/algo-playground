@@ -1,6 +1,6 @@
 import type { Algorithm, CellState, Costs, LsmEntry, LsmFile, Step, StorageView, SummaryRow } from '../core/types';
 import { InputError } from '../core/parse';
-import { BTree } from './btreeModel';
+import { BTREE_MAX_KEYS, BTree } from './btreeModel';
 import type { BEvent } from './btreeModel';
 import { Lsm } from './lsmModel';
 import type { Check, LEvent } from './lsmModel';
@@ -17,7 +17,8 @@ const BTREE_CODE = [
   '    leaf.insert(key)              # read the leaf, change it',
   '    if leaf.is_full():',
   '        split(leaf)               # divide the page, update the parent',
-  '    write(leaf)                   # every change is a page write',
+  '    else:',
+  '        write(leaf)               # every change is a page write',
   '',
   'def split(node):',
   '    right = node.upper_half()',
@@ -40,17 +41,17 @@ const BTREE_CODE = [
   '        leaf = leaf.next          # leaves are linked in order',
 ];
 
-export const BTREE_LINE = { start: 1, put: 4, split: 11, delete: 16, get: 20, scan: 26, done: 1 };
+export const BTREE_LINE = { start: 1, put: 4, overflow: 6, split: 13, delete: 18, get: 22, scan: 27, done: 1 };
 
 const LSM_CODE = [
   '# LSM-tree: buffer in memory, write sorted files',
-  'def put(key):',
+  'def put(key, value):',
   '    memtable[key] = value         # no disk write yet',
   '    if len(memtable) >= 4:',
   '        flush()',
   '',
   'def delete(key):',
-  '    memtable[key] = TOMBSTONE     # a delete is just a write',
+  '    put(key, TOMBSTONE)           # a delete is just a write',
   '',
   'def flush():',
   '    write_file(sorted(memtable))  # a new L0 file',
@@ -135,9 +136,10 @@ const ratio = {
   wa: (c: Costs) => (c.writes > 0 ? (c.pagesWritten * 3) / c.writes : 0),
   get: (c: Costs) => (c.gets > 0 ? c.getReads / c.gets : 0),
   scan: (c: Costs) => (c.scans > 0 ? c.scanReads / c.scans : 0),
-  space: (c: Costs) => (c.liveKeys > 0 ? c.slotsOnDisk / c.liveKeys : 0),
+  space: (c: Costs) => (c.liveOnDisk > 0 ? c.slotsOnDisk / c.liveOnDisk : 0),
 };
-const spaceText = (c: Costs) => (c.liveKeys > 0 ? `${ratio.space(c).toFixed(1)}×` : '-');
+const spaceText = (own: Costs, other: Costs) =>
+  own.liveOnDisk > 0 && other.liveOnDisk > 0 ? `${ratio.space(own).toFixed(1)}×` : '—';
 
 function summarise(b: Costs, l: Costs): SummaryRow[] {
   const rows: SummaryRow[] = [];
@@ -149,8 +151,21 @@ function summarise(b: Costs, l: Costs): SummaryRow[] {
   if (b.writes > 0) add('Write amplification', ratio.wa, '×');
   if (b.gets > 0) add('Pages read per get', ratio.get, '');
   if (b.scans > 0) add('Pages per scan', ratio.scan, '');
-  if (b.liveKeys > 0) add('Space amplification', ratio.space, '×');
+  if (b.liveOnDisk > 0 && l.liveOnDisk > 0) add('Space amplification', ratio.space, '×');
   return rows;
+}
+
+/** Slots on disk and live keys with a file entry, for the structure as drawn (files newest first). */
+function diskStats(mem: LsmEntry[], l0: LsmFile[], l1: LsmFile[]) {
+  const files = [...l0, ...l1];
+  const newest = new Map<number, boolean>();
+  for (const e of mem) newest.set(e.key, e.tombstone);
+  for (const f of files) for (const e of f.entries) if (!newest.has(e.key)) newest.set(e.key, e.tombstone);
+  const onDisk = new Set(files.flatMap((f) => f.entries.map((e) => e.key)));
+  return {
+    slotsOnDisk: files.reduce((n, f) => n + Math.ceil(f.entries.length / 3) * 3, 0),
+    liveOnDisk: [...onDisk].filter((k) => newest.get(k) === false).length,
+  };
 }
 
 const winnerName = { btree: 'B-tree wins', lsm: 'LSM-tree wins', tie: 'a tie' };
@@ -221,12 +236,12 @@ export const btreeVsLsm: Algorithm<Op[]> = {
       });
     };
     const structure = () => ({ btree: bt.levels(), memtable: ls.memtable(), l0: ls.l0(), l1: ls.l1() });
-    const actingVars = (op: string, side: 'B-tree' | 'LSM-tree', c: Costs) => ({
+    const actingVars = (op: string, side: 'B-tree' | 'LSM-tree', c: Costs, other: Costs) => ({
       op,
       side,
       pagesWritten: c.pagesWritten,
       pagesRead: c.pagesRead,
-      space: spaceText(c),
+      space: spaceText(c, other),
     });
 
     push(
@@ -242,10 +257,13 @@ export const btreeVsLsm: Algorithm<Op[]> = {
 
       // ---- B-tree side ----
       const bPre = bt.costs();
+      const bPreLevels = bt.levels();
+      const range = op.kind === 'scan' ? `${op.from}-${op.to}` : '';
       const bEvents: BEvent[] =
         op.kind === 'scan' ? bt.scan(op.from, op.to) : bt[op.kind](op.key);
       const lsmBefore = ls.costs();
       let cumWritten = 0;
+      let splits = 0;
       for (const ev of bEvents) {
         cumWritten += ev.written.length;
         const states: Partial<Record<string, CellState>> = {};
@@ -261,13 +279,14 @@ export const btreeVsLsm: Algorithm<Op[]> = {
             caption =
               ev.written.length > 0
                 ? `Put ${ev.key}: read leaf page ${leaf}, add the key, write the page back. Cost: ${pg(ev.written.length)} written.`
-                : `Put ${ev.key}: leaf page ${leaf} is full (3 keys max), so the insert forces a split.`;
+                : `Put ${ev.key}: leaf page ${leaf} is full (${BTREE_MAX_KEYS} keys max), so the insert forces a split.`;
+            if (ev.written.length === 0) line = BTREE_LINE.overflow;
             break;
           case 'overwrite':
             caption = `Put ${ev.key}: the key is already there, so leaf page ${leaf} is rewritten in place. Cost: ${pg(ev.written.length)} written.`;
             break;
           case 'split':
-            caption = `Split: the page divides in two and key ${ev.promoted} moves up to the parent. This split writes ${pg(ev.written.length)}.`;
+            caption = `Split: the page divides in two and key ${ev.promoted} is ${splits++ === 0 ? 'copied' : 'moved'} up to the parent. This split writes ${pg(ev.written.length)}.`;
             line = BTREE_LINE.split;
             for (const id of ev.written) notes[`b${id}`] = 'split';
             break;
@@ -281,22 +300,30 @@ export const btreeVsLsm: Algorithm<Op[]> = {
             notes[leaf] = 'not here';
             break;
           case 'get':
-            caption = `Get ${ev.key}: walk the inner pages in memory, then read one leaf page. ${ev.found ? 'Found it' : 'Not found'}. Cost: 1 page read.`;
+            caption = `Get ${ev.key}: ${ev.path.length > 0 ? 'walk the inner pages in memory, then read one leaf page.' : 'the root is a leaf, so read that one page.'} ${ev.found ? 'Found it' : 'Not found'}. Cost: 1 page read.`;
             line = BTREE_LINE.get;
             notes[leaf] = ev.found ? 'hit' : 'miss';
             break;
           default:
-            caption = `Scan ${label.slice(5)}: find the first leaf in memory, then follow the leaf links. Cost: ${pg(ev.read.length)} read, ${ev.keys!.length} key${ev.keys!.length === 1 ? '' : 's'} returned.`;
+            caption = `Scan ${range}: ${ev.path.length > 0 ? 'find the first leaf in memory, then follow the leaf links.' : 'the root is a leaf, so read it and stop.'} Cost: ${pg(ev.read.length)} read, ${ev.keys!.length} key${ev.keys!.length === 1 ? '' : 's'} returned.`;
             line = BTREE_LINE.scan;
         }
         const post = bt.costs();
-        const counters = { ...post, pagesWritten: bPre.pagesWritten + cumWritten };
+        let counters: Costs = { ...post, pagesWritten: bPre.pagesWritten + cumWritten };
+        let tree = bt.levels();
+        if (ev.kind === 'insert' && ev.written.length === 0) {
+          // The overflow insert has not split anything yet: show the old tree with the full leaf.
+          tree = bPreLevels.map((lvl) =>
+            lvl.map((n) => (n.id === ev.read[0] ? { id: n.id, keys: [...n.keys, ev.key!].sort((a, b) => a - b) } : n)),
+          );
+          counters = { ...bPre, pagesRead: post.pagesRead };
+        }
         push(
-          { focus: 'btree', op: label, ...structure(), states, notes, counters: { btree: counters, lsm: lsmBefore } },
+          { focus: 'btree', op: label, ...structure(), btree: tree, states, notes, counters: { btree: counters, lsm: lsmBefore } },
           0,
           line,
           caption,
-          actingVars(label, 'B-tree', counters),
+          actingVars(label, 'B-tree', counters, lsmBefore),
         );
       }
       const bAfter = bt.costs();
@@ -315,7 +342,6 @@ export const btreeVsLsm: Algorithm<Op[]> = {
       }
       let lWritten = 0;
       let lRead = 0;
-      let slots = pre.costs.slotsOnDisk;
       lEvents.forEach((ev, i) => {
         const more = i < lEvents.length - 1;
         const states: Partial<Record<string, CellState>> = {};
@@ -340,7 +366,6 @@ export const btreeVsLsm: Algorithm<Op[]> = {
           const id = ev.written[0];
           const pages = filePages(id, memWithKey);
           lWritten += pages;
-          slots += pages * 3;
           states[id] = 'active';
           notes[id] = 'flush';
           caption = `The memtable is full (${memWithKey.length} keys), so it flushes to a new file ${id}. Cost: ${pg(pages)} written.`;
@@ -350,7 +375,6 @@ export const btreeVsLsm: Algorithm<Op[]> = {
           const written = ev.written.reduce((s, id) => s + filePages(id), 0);
           lWritten += written;
           lRead += ev.read.length;
-          slots = post.slotsOnDisk;
           for (const id of ev.written) {
             states[id] = 'active';
             notes[id] = 'merged';
@@ -404,16 +428,14 @@ export const btreeVsLsm: Algorithm<Op[]> = {
           for (const r of ev.read) states[`${r.file}:${r.page}`] = 'compare';
           states.mem = 'window';
           for (const f of allFiles()) if (!ev.read.some((r) => r.file === f.id)) states[f.id] = 'dim';
-          caption = `Scan ${label.slice(5)}: merged ${ev.sources} source${ev.sources === 1 ? '' : 's'}. Bloom filters can't help with ranges, so every overlapping page is read. Cost: ${pg(reads)} read, ${ev.keys!.length} key${ev.keys!.length === 1 ? '' : 's'} returned.`;
+          caption = `Scan ${range}: merged ${ev.sources} source${ev.sources === 1 ? '' : 's'}. Bloom filters can't help with ranges, so every overlapping page is read. Cost: ${pg(reads)} read, ${ev.keys!.length} key${ev.keys!.length === 1 ? '' : 's'} returned.`;
           line = LSM_LINE.scan;
         }
-        const counters: Costs = ev.kind === 'get' || ev.kind === 'scan' ? post : {
-          ...post,
-          pagesWritten: pre.costs.pagesWritten + lWritten,
-          pagesRead: pre.costs.pagesRead + lRead,
-          slotsOnDisk: slots,
+        const counters: Costs = {
+          ...(ev.kind === 'get' || ev.kind === 'scan' ? post : { ...post, pagesWritten: pre.costs.pagesWritten + lWritten, pagesRead: pre.costs.pagesRead + lRead }),
+          ...diskStats(struct.memtable, struct.l0, struct.l1),
         };
-        push({ focus: 'lsm', op: label, btree: bt.levels(), ...struct, states, notes, counters: { btree: bAfter, lsm: counters } }, 1, line, caption, actingVars(label, 'LSM-tree', counters));
+        push({ focus: 'lsm', op: label, btree: bt.levels(), ...struct, states, notes, counters: { btree: bAfter, lsm: counters } }, 1, line, caption, actingVars(label, 'LSM-tree', counters, bAfter));
       });
     }
 

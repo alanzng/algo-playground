@@ -238,6 +238,7 @@ export class Lsm {
       ...this.c,
       slotsOnDisk: files.reduce((s, f) => s + pagesOf(f.entries.length) * PAGE, 0),
       liveKeys: [...newest.values()].filter((t) => !t).length,
+      liveOnDisk: [...new Set(files.flatMap((f) => f.entries.map((e) => e.key)))].filter((k) => newest.get(k) === false).length,
     };
   }
 }

@@ -221,6 +221,7 @@ export class BTree {
       ...this.c,
       slotsOnDisk: this.nodes.size * BTREE_MAX_KEYS,
       liveKeys: this.keys().length,
+      liveOnDisk: this.keys().length,
     };
   }
 }
