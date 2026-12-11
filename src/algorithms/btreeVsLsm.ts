@@ -85,9 +85,13 @@ const csv = (xs: string[], per = 6) =>
     return rows;
   }, []).join(',\n');
 
-const WRITE_HEAVY = csv(
-  [58, 12, 91, 33, 74, 5, 47, 66, 20, 83, 39, 8, 95, 52, 27, 70, 14, 61, 88, 3, 44, 79, 31, 56].map((k) => `put ${k}`),
-);
+/** Mostly ascending keys, as in a log or time series, with a few late arrivals and 2 gets. */
+const WRITE_HEAVY = csv([
+  ...[3, 5, 6, 8, 9, 12, 11, 14, 15, 17, 18, 20, 23, 22, 25].map((k) => `put ${k}`),
+  'get 14',
+  ...[26, 28, 30, 31, 29, 33, 35, 36, 38].map((k) => `put ${k}`),
+  'get 30',
+]);
 const READ_HEAVY = csv([
   ...[56, 17, 28, 24, 7, 14, 39, 1, 5, 45, 10, 15].map((k) => `put ${k}`),
   ...[48, 1, 7, 15, 44, 9, 5, 55, 17, 7, 39, 15].map((k) => `get ${k}`),

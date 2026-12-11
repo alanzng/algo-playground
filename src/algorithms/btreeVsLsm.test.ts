@@ -104,7 +104,7 @@ describe('btree vs lsm: steps', () => {
     r.btreeWidths.forEach((w, d) =>
       expect(w).toBe(Math.max(...steps.map((s) => view(s).btree[view(s).btree.length - 1 - d]?.length ?? 0))),
     );
-    expect(r.btreeWidths[0]).toBe(10);
+    expect(r.btreeWidths[0]).toBe(12);
   });
   it('omits summary rows with no gets, no scans or no live keys', () => {
     expect(final('put 1, delete 1').summary!.map((r) => r.metric)).toEqual(['Write amplification']);
@@ -235,7 +235,13 @@ describe('btree vs lsm: presets tell their stories', () => {
         if (c.liveOnDisk > 0) expect(ratio(c, 'space')).toBeGreaterThanOrEqual(1);
       }
   });
-  it('Write-heavy: LSM write amplification is lower', () => {
+  it('Write-heavy: mostly ascending puts and 2 gets; LSM write amplification is lower', () => {
+    const ops = btreeVsLsm.parse({ ops: preset('Write-heavy') });
+    const keys = ops.flatMap((o) => (o.kind === 'put' ? [o.key] : []));
+    expect(ops.filter((o) => o.kind === 'get')).toHaveLength(2);
+    expect(keys.length).toBeGreaterThanOrEqual(20);
+    const rising = keys.slice(1).filter((k, i) => k > keys[i]).length;
+    expect(rising / (keys.length - 1)).toBeGreaterThan(0.8);
     const v = final(preset('Write-heavy'));
     expect(ratio(v.counters.lsm, 'wa')).toBeLessThan(ratio(v.counters.btree, 'wa'));
   });
