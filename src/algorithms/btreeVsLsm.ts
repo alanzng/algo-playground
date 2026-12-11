@@ -155,7 +155,8 @@ function summarise(b: Costs, l: Costs): SummaryRow[] {
     const ls = f(l).toFixed(1);
     rows.push({ metric, btree: bs + suffix, lsm: ls + suffix, winner: bs === ls ? 'tie' : Number(bs) < Number(ls) ? 'btree' : 'lsm' });
   };
-  if (b.writes > 0) add('Write amplification', ratio.wa, '×');
+  // Writes still in the LSM's memtable aren't paid for yet: with nothing on disk the row would be a false win.
+  if (b.writes > 0 && l.pagesWritten > 0) add('Write amplification', ratio.wa, '×');
   if (b.gets > 0) add('Pages read per get', ratio.get, '');
   if (b.scans > 0) add('Pages per scan', ratio.scan, '');
   if (b.liveOnDisk > 0 && l.liveOnDisk > 0) add('Space amplification', ratio.space, '×');
@@ -191,11 +192,99 @@ function markStale(memtable: LsmEntry[], l0: LsmFile[], l1: LsmFile[]): Pick<Sto
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const listKeys = (keys: number[]) =>
-  keys.length <= 1 ? keys.join('') : `${keys.slice(0, -1).join(', ')} and ${keys[keys.length - 1]}`;
+const andList = (xs: (string | number)[]) =>
+  xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
 const upFirst = (t: string) => t[0].toUpperCase() + t.slice(1);
 
 const winnerName = { btree: 'B-tree wins', lsm: 'LSM-tree wins', tie: 'a tie' };
+
+/** What the run did that explains the final ratios, gathered while stepping. */
+interface RunStats {
+  splits: number;
+  /** Deletes of a key the B-tree didn't have: a leaf read, no write. */
+  missing: number;
+  /** Keys in the B-tree leaves its scans read, counted when read. */
+  scanLeafKeys: number;
+  flushes: number;
+  flushPages: number;
+  compactions: number;
+  compactPages: number;
+  falsePositives: number;
+  /** LSM gets that read no page (memtable, key ranges and Bloom filters answered). */
+  freeGets: number;
+  sources: number;
+  /** LSM scans that took keys from the memtable. */
+  memScans: number;
+  /** LSM writes since the last flush: still in the memtable, not yet paid for on disk. */
+  pending: number;
+}
+
+/** One clause per summary row saying why it came out as it did, from the run's own numbers. */
+function reason(r: SummaryRow, b: Costs, l: Costs, st: RunStats, files: LsmFile[]): string {
+  switch (r.metric) {
+    case 'Write amplification': {
+      const changed = b.writes - st.missing;
+      const extra = b.pagesWritten - changed;
+      const bt =
+        (st.missing === 0 ? 'the B-tree rewrote a page on every write' : `the B-tree rewrote a page on ${changed} of its ${b.writes} writes`) +
+        (extra > 0 ? ` (+${pg(extra)} from ${plural(st.splits, 'split', 'splits')})` : '');
+      const lsm =
+        `the LSM wrote in batches: ${plural(st.flushes, 'flush', 'flushes')} (${pg(st.flushPages)})` +
+        (st.compactions > 0 ? ` and ${plural(st.compactions, 'compaction', 'compactions')} (${pg(st.compactPages)})` : '');
+      return `${bt}, while ${lsm}`;
+    }
+    case 'Pages read per get': {
+      const reads = l.getReads;
+      if (reads === 0) return 'each B-tree get read 1 leaf page, while the LSM answered every get from memory (memtable, key ranges and Bloom filters)';
+      const why = [
+        st.falsePositives > 0 ? `${st.falsePositives} of those reads ${st.falsePositives === 1 ? 'was a Bloom false positive' : 'were Bloom false positives'}` : '',
+        st.freeGets > 0 ? `${plural(st.freeGets, 'get', 'gets')} read nothing` : '',
+      ].filter(Boolean);
+      return `each B-tree get read 1 leaf page, while the LSM read ${pg(reads)} for ${plural(l.gets, 'get', 'gets')}${why.length ? `; ${why.join(', and ')}` : ''}`;
+    }
+    case 'Pages per scan': {
+      const bt = `the B-tree's scans read ${pg(b.scanReads)} along its linked leaves`;
+      const lsm = `the LSM's scans merged ${plural(st.sources, 'source', 'sources')} and read ${pg(l.scanReads)}`;
+      if (r.winner === 'btree') return `${bt}, while ${lsm} (Bloom filters can't help with ranges)`;
+      if (r.winner === 'tie') return `${bt}, and ${lsm}`;
+      const why = [
+        st.splits > 0 && b.scanReads > 0 && st.scanLeafKeys < b.scanReads * 3 ? "the B-tree's leaves are part-empty after 2 + 2 splits" : '',
+        st.memScans > 0 ? 'the LSM took keys from its memtable for free' : '',
+        l.scanReads === 0 && st.memScans === 0 ? 'no LSM file page fell in range' : '',
+      ].filter(Boolean);
+      return `${why.length ? `${andList(why)}: ` : ''}${bt}, while ${lsm}`;
+    }
+    default: {
+      const empty = b.slotsOnDisk - b.liveKeys;
+      const entries = files.flatMap((f) => f.entries);
+      const stale = entries.filter((e) => e.stale).length;
+      const tombs = entries.filter((e) => e.tombstone && !e.stale).length;
+      const slack = l.slotsOnDisk - entries.length;
+      const parts = [
+        stale > 0 ? plural(stale, 'stale copy', 'stale copies') : '',
+        tombs > 0 ? plural(tombs, 'tombstone', 'tombstones') : '',
+        slack > 0 ? plural(slack, 'empty slot', 'empty slots') : '',
+      ].filter(Boolean);
+      const bt = empty > 0 ? `the B-tree's part-full pages leave ${plural(empty, 'slot', 'slots')} empty` : "the B-tree's pages are full";
+      const lsm = parts.length > 0 ? `the LSM's files hold ${andList(parts)}` : "the LSM's files hold no stale copies, tombstones or empty slots";
+      return `${bt}, while ${lsm}`;
+    }
+  }
+}
+
+/** The final caption: each row's winner and why, then what the LSM hasn't paid for yet. */
+function finalCaption(rows: SummaryRow[], b: Costs, l: Costs, st: RunStats, files: LsmFile[]): string {
+  const said = rows.map((r) =>
+    r.winner === 'tie' ? `${r.metric}: a tie; ${reason(r, b, l, st, files)}.` : `${r.metric}: ${winnerName[r.winner]}, because ${reason(r, b, l, st, files)}.`,
+  );
+  const n = st.pending;
+  if (b.writes > 0 && l.pagesWritten === 0)
+    said.push(
+      `Write amplification isn't compared: the LSM hasn't written to disk yet, so its ${n === 1 ? "1 write in the memtable hasn't" : `${n} writes in the memtable haven't`} been paid for.`,
+    );
+  else if (n > 0) said.push(`${n === 1 ? "1 write is still in the memtable and hasn't" : `${n} writes are still in the memtable and haven't`} been paid for yet.`);
+  return rows.length === 0 ? `Nothing to compare yet. ${said.join(' ')}` : said.join(' ');
+}
 
 export const btreeVsLsm: Algorithm<Op[]> = {
   id: 'btree-vs-lsm',
@@ -263,6 +352,10 @@ export const btreeVsLsm: Algorithm<Op[]> = {
       });
     };
     const structure = () => ({ btree: bt.levels(), memtable: ls.memtable(), l0: ls.l0(), l1: ls.l1() });
+    const st: RunStats = {
+      splits: 0, missing: 0, scanLeafKeys: 0, flushes: 0, flushPages: 0, compactions: 0, compactPages: 0,
+      falsePositives: 0, freeGets: 0, sources: 0, memScans: 0, pending: 0,
+    };
     const actingVars = (op: string, side: 'B-tree' | 'LSM-tree', c: Costs) => ({
       op,
       side,
@@ -313,6 +406,7 @@ export const btreeVsLsm: Algorithm<Op[]> = {
             caption = `Put ${ev.key}: the key is already there, so leaf page ${leaf} is read and rewritten in place. Cost: ${pg(ev.read.length)} read, ${pg(ev.written.length)} written.`;
             break;
           case 'split': {
+            st.splits++;
             // written = [left half, right half] plus the parent that gains a key, or a new root
             const [, , up] = ev.written;
             const newRoot = up !== undefined && !bPreLevels.some((lvl) => lvl.some((n) => n.id === up));
@@ -331,6 +425,7 @@ export const btreeVsLsm: Algorithm<Op[]> = {
             line = BTREE_LINE.delete;
             break;
           case 'missing':
+            st.missing++;
             caption = `Delete ${ev.key}: not in the tree, but leaf page ${leaf} is still read to find out. Cost: 1 page read, none written.`;
             line = BTREE_LINE.missing;
             notes[leaf] = 'not here';
@@ -340,9 +435,12 @@ export const btreeVsLsm: Algorithm<Op[]> = {
             line = BTREE_LINE.get;
             notes[leaf] = ev.found ? 'hit' : 'miss';
             break;
-          default:
+          default: {
+            const leaves = new Map(bt.levels().flat().map((n) => [n.id, n.keys.length]));
+            for (const id of ev.read) st.scanLeafKeys += leaves.get(id) ?? 0;
             caption = `Scan ${range}: ${ev.path.length > 0 ? 'find the first leaf in memory, then follow the leaf links.' : 'the root is a leaf, so read it and stop.'} Cost: ${pg(ev.read.length)} read, ${ev.keys!.length} key${ev.keys!.length === 1 ? '' : 's'} returned.`;
             line = BTREE_LINE.scan;
+          }
         }
         const post = bt.costs();
         let counters: Costs = { ...post, pagesWritten: bPre.pagesWritten + cumWritten };
@@ -384,6 +482,7 @@ export const btreeVsLsm: Algorithm<Op[]> = {
         const e = f.entries.find((x) => x.key === opKey);
         if (e && !onDisk) onDisk = { file: f.id, tombstone: e.tombstone };
       }
+      if (op.kind !== 'scan' && op.kind !== 'get') st.pending++;
       let lWritten = 0;
       let lRead = 0;
       lEvents.forEach((ev, i) => {
@@ -417,13 +516,16 @@ export const btreeVsLsm: Algorithm<Op[]> = {
           const id = ev.written[0];
           const pages = filePages(id, memWithKey);
           lWritten += pages;
+          st.flushes++;
+          st.flushPages += pages;
+          st.pending = 0;
           states[id] = 'active';
           notes[id] = 'flush';
           const older = memWithKey.filter((e) => [...pre.l0, ...pre.l1].some((f) => f.entries.some((x) => x.key === e.key))).map((e) => e.key);
           const tombs = memWithKey.filter((e) => e.tombstone).length;
           caption = [
             `The memtable is full (${memWithKey.length} keys), so it flushes to a new file ${id}. Cost: ${pg(pages)} written.`,
-            older.length > 0 ? `Older copies of ${listKeys(older)} stay on disk as stale entries until compaction.` : '',
+            older.length > 0 ? `Older copies of ${andList(older)} stay on disk as stale entries until compaction.` : '',
             tombs > 0 ? `Its ${plural(tombs, 'tombstone takes', 'tombstones take')} space too.` : '',
           ].filter(Boolean).join(' ');
           line = LSM_LINE.flush;
@@ -432,6 +534,8 @@ export const btreeVsLsm: Algorithm<Op[]> = {
           const written = ev.written.reduce((s, id) => s + filePages(id), 0);
           lWritten += written;
           lRead += ev.read.length;
+          st.compactions++;
+          st.compactPages += written;
           for (const id of ev.written) {
             states[id] = 'active';
             notes[id] = 'merged';
@@ -486,6 +590,8 @@ export const btreeVsLsm: Algorithm<Op[]> = {
             }
           }
           const reads = ev.read.length;
+          st.falsePositives += checks.filter((c) => c.result === 'false-positive').length;
+          if (reads === 0) st.freeGets++;
           caption = `Get ${ev.key}: ${[...sentences, outcome].join(' ')} Cost: ${pg(reads)} read.`;
           line = LSM_LINE.get;
         } else {
@@ -493,10 +599,12 @@ export const btreeVsLsm: Algorithm<Op[]> = {
           for (const r of ev.read) states[`${r.file}:${r.page}`] = 'compare';
           states.mem = 'window';
           for (const f of allFiles()) if (!ev.read.some((r) => r.file === f.id)) states[f.id] = 'dim';
+          st.sources += ev.sources!;
+          if (op.kind === 'scan' && pre.mem.some((e) => e.key >= op.from && e.key <= op.to)) st.memScans++;
           const returned = `${ev.keys!.length} key${ev.keys!.length === 1 ? '' : 's'} returned`;
           caption =
             ev.sources === 0
-              ? `Scan ${range}: no file and no memtable key falls in ${range}, so there is nothing to read. Cost: ${pg(0)} read, ${returned}.`
+              ? `Scan ${range}: no disk page and no memtable key falls in ${range}, so there is nothing to read. Cost: ${pg(0)} read, ${returned}.`
               : `Scan ${range}: merged ${ev.sources} source${ev.sources === 1 ? '' : 's'}. Bloom filters can't help with ranges, so every overlapping page is read. Cost: ${pg(reads)} read, ${returned}.`;
           line = LSM_LINE.scan;
         }
@@ -512,10 +620,7 @@ export const btreeVsLsm: Algorithm<Op[]> = {
     const bc = bt.costs();
     const lc = ls.costs();
     const summary = summarise(bc, lc);
-    const caption =
-      summary.length === 0
-        ? 'Nothing to compare: this workload has no writes, gets or scans.'
-        : `${summary.map((r) => `${r.metric}: ${winnerName[r.winner]}`).join('. ')}. Lower is better in every row.`;
+    const caption = finalCaption(summary, bc, lc, st, [...ls.l0(), ...ls.l1()]);
     push(
       { focus: 'both', op: undefined, ...structure(), ...empty, counters: { btree: bc, lsm: lc }, summary },
       0,

@@ -107,7 +107,7 @@ describe('btree vs lsm: steps', () => {
     expect(r.btreeWidths[0]).toBe(12);
   });
   it('omits summary rows with no gets, no scans or no live keys', () => {
-    expect(final('put 1, delete 1').summary!.map((r) => r.metric)).toEqual(['Write amplification']);
+    expect(final('put 1, put 2, put 3, put 4, delete 1').summary!.map((r) => r.metric)).toEqual(['Write amplification', 'Space amplification']);
     expect(final('put 1, put 2, put 3, put 4, get 1, scan 0-5').summary!.map((r) => r.metric)).toEqual([
       'Write amplification',
       'Pages read per get',
@@ -116,7 +116,7 @@ describe('btree vs lsm: steps', () => {
     ]);
   });
   it('has no space row while every live key is still in the memtable', () => {
-    expect(final('put 1, put 2, get 1').summary!.map((r) => r.metric)).toEqual(['Write amplification', 'Pages read per get']);
+    expect(final('put 1, put 2, get 1').summary!.map((r) => r.metric)).toEqual(['Pages read per get']);
     expect(run('put 1, put 2, get 1').every((s) => s.vars.side !== 'LSM-tree' || s.vars.space === '—')).toBe(true);
   });
   it('the space variable is the acting side\'s own, as its counter on the stage shows it', () => {
@@ -152,11 +152,44 @@ describe('btree vs lsm: steps', () => {
     expect(MAX_OPS).toBe(40);
     expect(() => run(Array(40).fill('put 1').join(','))).not.toThrow();
   });
-  it('the final caption names a winner for each shown row', () => {
-    const steps = run(preset('Write-heavy'));
+  it('the final caption names a winner and a reason for each shown row', () => {
+    for (const ops of [...PRESETS.map(preset), ...Array.from({ length: 20 }, (_, i) => randomOps(100 + i))]) {
+      const steps = run(ops);
+      const v = view(last(steps));
+      for (const r of v.summary!) {
+        const said = r.winner === 'tie' ? `${r.metric}: a tie; ` : `${r.metric}: ${r.winner === 'btree' ? 'B-tree' : 'LSM-tree'} wins, because `;
+        expect(last(steps).caption, ops).toContain(said);
+      }
+    }
+  });
+  it('the final caption gives each preset\'s reasons', () => {
+    const caption = (label: string) => last(run(preset(label))).caption;
+    expect(caption('Write-heavy')).toMatch(
+      /Write amplification: LSM-tree wins, because the B-tree rewrote a page on every write \(\+\d+ pages from \d+ splits\), while the LSM wrote in batches: \d+ flushes \(\d+ pages\) and \d+ compactions/,
+    );
+    expect(caption('Write-heavy')).toMatch(/the B-tree's part-full pages leave \d+ slots empty/);
+    expect(caption('Read-heavy')).toMatch(/Pages read per get: B-tree wins, because each B-tree get read 1 leaf page, while the LSM read \d+ pages for 12 gets; \d+ of those reads were Bloom false positives/);
+    expect(caption('Updates')).toMatch(/Space amplification: B-tree wins, because .*the LSM's files hold \d+ stale copies/);
+    expect(caption('Range scans')).toMatch(
+      /Pages per scan: B-tree wins, because the B-tree's scans read \d+ pages along its linked leaves, while the LSM's scans merged \d+ sources and read \d+ pages \(Bloom filters can't help with ranges\)/,
+    );
+  });
+  it('says so honestly when part-empty B-tree leaves make scans favour the LSM', () => {
+    const ops = `${Array.from({ length: 12 }, (_, i) => `put ${i + 1}`).join(', ')}, scan 1-12`;
+    const v = final(ops);
+    expect(v.summary!.find((r) => r.metric === 'Pages per scan')!.winner).toBe('lsm');
+    expect(last(run(ops)).caption).toMatch(/Pages per scan: LSM-tree wins, because the B-tree's leaves are part-empty after 2 \+ 2 splits/);
+  });
+  it('does not let unflushed LSM writes look like a win', () => {
+    const steps = run('put 7, put 3, get 3, delete 7, scan 2-8');
     const v = view(last(steps));
-    expect(v.summary!.length).toBeGreaterThan(0);
-    for (const r of v.summary!) expect(last(steps).caption).toContain(r.metric);
+    expect(v.counters.lsm.pagesWritten).toBe(0);
+    expect(v.summary!.map((r) => r.metric)).not.toContain('Write amplification');
+    expect(last(steps).caption).toContain("Write amplification isn't compared: the LSM hasn't written to disk yet, so its 3 writes in the memtable haven't been paid for.");
+    expect(last(steps).caption).toMatch(/Pages per scan: LSM-tree wins, because the LSM took keys from its memtable for free/);
+    expect(last(run('delete 5')).caption).toMatch(/^Nothing to compare yet\. .*its 1 write in the memtable hasn't been paid for\.$/);
+    expect(last(run('put 1, put 2, put 3, put 4, put 5, put 6')).caption).toMatch(/2 writes are still in the memtable and haven't been paid for yet\.$/);
+    expect(last(run('put 1, put 2, put 3, put 4')).caption).not.toMatch(/memtable/);
   });
 });
 

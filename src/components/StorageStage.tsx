@@ -44,7 +44,7 @@ export function StorageStage({ view }: { view: StorageView }) {
   const aria = summary
     ? `Final comparison, lower is better. ` +
       (summary.length === 0
-        ? 'Nothing to compare.'
+        ? 'Nothing to compare yet.'
         : summary
             .map((r) => `${r.metric}: B-tree ${r.btree}, LSM-tree ${r.lsm}, ${r.winner === 'tie' ? 'a tie' : `${r.winner === 'btree' ? 'B-tree' : 'LSM-tree'} lower`}.`)
             .join(' '))
@@ -316,7 +316,7 @@ function Summary({ rows, ghost }: { rows: SummaryRow[]; ghost: boolean }) {
       <tbody>
         {rows.length === 0 ? (
           <tr>
-            <td colSpan={3}>Nothing to compare: no writes, gets or scans.</td>
+            <td colSpan={3}>Nothing to compare yet: see the caption.</td>
           </tr>
         ) : (
           rows.map((r) => (
