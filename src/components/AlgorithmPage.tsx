@@ -127,9 +127,9 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
               <SlotsStage view={step.view} />
             ) : step.view.kind === 'doors' ? (
               <DoorsStage view={step.view} />
-            ) : (
+            ) : step.view.kind === 'bloom' ? (
               <BloomStage view={step.view} />
-            )}
+            ) : null}
           </div>
 
           {/* Shown only when the code panel is not beside the stage. */}

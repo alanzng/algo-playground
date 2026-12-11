@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import { btreeVsLsm, MAX_OPS } from './btreeVsLsm';
+import { codeFor } from '../core/code';
+import type { InputError } from '../core/parse';
+import type { Algorithm, Costs, Step, StorageView } from '../core/types';
+
+const last = (steps: Step[]) => steps[steps.length - 1];
+const run = (ops: string) => btreeVsLsm.run(btreeVsLsm.parse({ ops }));
+const final = (ops: string) => last(run(ops)).view as StorageView;
+const preset = (label: string) => btreeVsLsm.presets!.find((p) => p.label === label)!.values.ops;
+const ratio = (c: Costs, k: 'wa' | 'get' | 'scan' | 'space') =>
+  k === 'wa'
+    ? (c.pagesWritten * 3) / c.writes
+    : k === 'get'
+      ? c.getReads / c.gets
+      : k === 'scan'
+        ? c.scanReads / c.scans
+        : c.slotsOnDisk / c.liveKeys;
+const view = (s: Step) => s.view as StorageView;
+
+describe('btree vs lsm: parsing', () => {
+  it('accepts commas, newlines, mixed case and an en dash', () => {
+    expect(btreeVsLsm.parse({ ops: 'PUT 3,\nget 3, scan 1–5' })).toEqual([
+      { kind: 'put', key: 3 },
+      { kind: 'get', key: 3 },
+      { kind: 'scan', from: 1, to: 5 },
+    ]);
+  });
+  it.each([
+    ['pt 7', /isn't an operation/],
+    ['put 100', /0.*99/],
+    ['scan 8-2', /8.*2/],
+    ['', /empty/i],
+    [Array(41).fill('put 1').join(','), /40/],
+  ])('rejects %s on the ops field', (ops, msg) => {
+    expect(() => btreeVsLsm.parse({ ops })).toThrow(msg);
+    try {
+      btreeVsLsm.parse({ ops });
+    } catch (e) {
+      expect((e as InputError).field).toBe('ops');
+    }
+  });
+});
+
+describe('btree vs lsm: steps', () => {
+  it('starts and ends with focus both, and runs B-tree steps before LSM steps for each op', () => {
+    const steps = run('put 1, put 2, get 1, scan 0-5, delete 2');
+    expect(view(steps[0]).focus).toBe('both');
+    expect(view(last(steps)).focus).toBe('both');
+    const mid = steps.slice(1, -1).map((s) => (view(s).focus === 'btree' ? 'b' : view(s).focus === 'lsm' ? 'l' : '?'));
+    expect(mid.join('')).toMatch(/^(b+l+)+$/);
+    expect(steps.slice(1, -1).every((s) => (view(s).focus === 'lsm') === (s.tab === 1))).toBe(true);
+  });
+  it('every step line is valid for its tab', () => {
+    for (const label of ['Write-heavy', 'Read-heavy', 'Updates', 'Range scans'])
+      for (const s of run(preset(label))) {
+        expect(s.line).toBeGreaterThanOrEqual(1);
+        expect(s.line).toBeLessThanOrEqual(codeFor(btreeVsLsm as Algorithm, s).length);
+        expect(s.caption.length).toBeGreaterThan(0);
+      }
+    expect(btreeVsLsm.codeTabs!.map((t) => t.label)).toHaveLength(2);
+  });
+  it('reserve is the max over the run, the same on every step', () => {
+    const steps = run(preset('Write-heavy'));
+    const r = view(steps[0]).reserve;
+    for (const s of steps) expect(view(s).reserve).toEqual(r);
+    expect(r.btreeLevels).toBe(Math.max(...steps.map((s) => view(s).btree.length)));
+    expect(r.l0Files).toBe(Math.max(...steps.map((s) => view(s).l0.length)));
+    expect(r.l1Files).toBe(Math.max(...steps.map((s) => view(s).l1.length)));
+    expect(r.btreeLevels).toBeGreaterThan(1);
+  });
+  it('omits summary rows with no gets, no scans or no live keys', () => {
+    expect(final('put 1, delete 1').summary!.map((r) => r.metric)).toEqual(['Write amplification']);
+    expect(final('put 1, get 1, scan 0-5').summary!.map((r) => r.metric)).toEqual([
+      'Write amplification',
+      'Pages read per get',
+      'Pages per scan',
+      'Space amplification',
+    ]);
+  });
+  it('an empty scan is fine', () => {
+    expect(() => run('put 1, scan 50-60')).not.toThrow();
+  });
+  it('limits the run to MAX_OPS operations', () => {
+    expect(MAX_OPS).toBe(40);
+    expect(() => run(Array(40).fill('put 1').join(','))).not.toThrow();
+  });
+  it('the final caption names a winner for each shown row', () => {
+    const steps = run(preset('Write-heavy'));
+    const v = view(last(steps));
+    expect(v.summary!.length).toBeGreaterThan(0);
+    expect(last(steps).caption).toMatch(/Write amplification/);
+  });
+});
+
+describe('btree vs lsm: presets tell their stories', () => {
+  it('has the four presets in order, the first equal to the default', () => {
+    expect(btreeVsLsm.presets!.map((p) => p.label)).toEqual(['Write-heavy', 'Read-heavy', 'Updates', 'Range scans']);
+    expect(btreeVsLsm.presets![0].values.ops).toBe(btreeVsLsm.fields[0].defaultValue);
+    for (const p of btreeVsLsm.presets!) expect(() => btreeVsLsm.parse(p.values)).not.toThrow();
+  });
+  it('Write-heavy: LSM write amplification is lower', () => {
+    const v = final(preset('Write-heavy'));
+    expect(ratio(v.counters.lsm, 'wa')).toBeLessThan(ratio(v.counters.btree, 'wa'));
+  });
+  it('Read-heavy: B-tree reads per get ≤ LSM, with at least one Bloom false positive', () => {
+    const steps = run(preset('Read-heavy'));
+    const v = last(steps).view as StorageView;
+    expect(ratio(v.counters.btree, 'get')).toBeLessThanOrEqual(ratio(v.counters.lsm, 'get'));
+    expect(steps.some((s) => Object.values((s.view as StorageView).notes).some((n) => n?.includes('wasted')))).toBe(true);
+  });
+  it('Updates: at some step the LSM uses more space per live key than the B-tree', () => {
+    const steps = run(preset('Updates'));
+    expect(
+      steps.some((s) => {
+        const c = view(s).counters;
+        return c.lsm.liveKeys > 0 && ratio(c.lsm, 'space') > ratio(c.btree, 'space');
+      }),
+    ).toBe(true);
+  });
+  it('Range scans: the B-tree reads fewer pages per scan', () => {
+    const v = final(preset('Range scans'));
+    expect(ratio(v.counters.btree, 'scan')).toBeLessThan(ratio(v.counters.lsm, 'scan'));
+  });
+});
