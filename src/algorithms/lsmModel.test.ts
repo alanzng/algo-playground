@@ -185,6 +185,27 @@ describe('lsm model', () => {
     expect(l.scan(5, 30)[0].sources).toBe(3);
   });
 
+  it('compaction merges only the overlapping L1 files and leaves the others alone', () => {
+    const l = new Lsm();
+    for (let k = 1; k <= 8; k++) l.put(k); // L1: f3 [1,2,3], f4 [4,5,6], f5 [7,8]
+    expect(l.l1().map((f) => f.id)).toEqual(['f3', 'f4', 'f5']);
+    [5, 6, 10, 11].forEach((k) => l.put(k)); // flush f6
+    const before = l.costs();
+    const ev = [l.put(12), l.put(13), l.delete(7), l.put(14)].flat(); // flush f7 -> compact keys 5..14
+    const compact = ev.find((e) => e.kind === 'compact')!;
+    expect(compact.inputs).toEqual(['f7', 'f6', 'f4', 'f5']);
+    // f7 2 pages + f6 2 pages + f4 1 page + f5 1 page; f3 [1-3] is outside 5..14 and is not read
+    expect(compact.read).toHaveLength(6);
+    expect(compact.read.some((r) => r.file === 'f3')).toBe(false);
+    expect(compact.staleDropped).toBe(3); // old 5, 6 and 7
+    expect(compact.tombstonesDropped).toBe(1); // 7
+    const l1 = l.l1();
+    expect(l1[0]).toEqual({ id: 'f3', entries: [1, 2, 3].map((key) => ({ key, tombstone: false })) });
+    expect(l1.map((f) => f.entries.map((e) => e.key))).toEqual([[1, 2, 3], [4, 5, 6], [8, 10, 11], [12, 13, 14]]);
+    expect(l.costs().pagesWritten - before.pagesWritten).toBe(2 + 3);
+    expect(l.costs().pagesRead - before.pagesRead).toBe(6);
+  });
+
   it('slotsOnDisk is pages x 3 over all files, memtable excluded', () => {
     const l = new Lsm();
     [1, 2, 3].forEach((k) => l.put(k));

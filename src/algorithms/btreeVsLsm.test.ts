@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BTREE_LINE, btreeVsLsm, MAX_OPS } from './btreeVsLsm';
+import type { Op } from './btreeVsLsm';
+import { BTree } from './btreeModel';
+import { Lsm } from './lsmModel';
 import { codeFor } from '../core/code';
 import { makeRng } from '../core/random';
 import type { InputError } from '../core/parse';
@@ -220,6 +223,51 @@ describe('btree vs lsm: captions agree with the counters', () => {
       ['new root', 'split', 'split'],
       ['+5', 'split', 'split'],
     ]);
+  });
+});
+
+describe('btree vs lsm: scans return what a reference map holds', () => {
+  const seeds = Array.from({ length: 30 }, (_, i) => 500 + i);
+  /** The keys each scan should return, replaying the ops on a plain set. */
+  const expected = (ops: Op[]) => {
+    const ref = new Set<number>();
+    const out: number[][] = [];
+    for (const op of ops) {
+      if (op.kind === 'put') ref.add(op.key);
+      else if (op.kind === 'delete') ref.delete(op.key);
+      else if (op.kind === 'scan') out.push([...ref].filter((k) => k >= op.from && k <= op.to).sort((a, b) => a - b));
+    }
+    return out;
+  };
+  it('the random workloads scan plenty of non-empty ranges', () => {
+    const scans = seeds.flatMap((seed) => expected(btreeVsLsm.parse({ ops: randomOps(seed) })));
+    expect(scans.filter((keys) => keys.length > 1).length).toBeGreaterThan(20);
+  });
+  it.each(seeds)('both models agree with the reference (seed %i)', (seed) => {
+    const ops = btreeVsLsm.parse({ ops: randomOps(seed) });
+    const bt = new BTree();
+    const ls = new Lsm();
+    const got = { b: [] as number[][], l: [] as number[][] };
+    for (const op of ops) {
+      if (op.kind === 'scan') {
+        got.b.push(bt.scan(op.from, op.to)[0].keys!);
+        got.l.push(ls.scan(op.from, op.to)[0].keys!);
+      } else {
+        bt[op.kind](op.key);
+        ls[op.kind](op.key);
+      }
+    }
+    expect(got.b).toEqual(expected(ops));
+    expect(got.l).toEqual(expected(ops));
+  });
+  it.each(seeds)('each side\'s scan step reports the reference count (seed %i)', (seed) => {
+    const text = randomOps(seed);
+    const counts = expected(btreeVsLsm.parse({ ops: text })).map((keys) => keys.length);
+    const steps = run(text).filter((s) => String(s.vars.op).startsWith('scan'));
+    const returned = (side: string) =>
+      steps.filter((s) => s.vars.side === side).map((s) => Number(/(\d+) keys? returned/.exec(s.caption)![1]));
+    expect(returned('B-tree')).toEqual(counts);
+    expect(returned('LSM-tree')).toEqual(counts);
   });
 });
 
