@@ -189,3 +189,16 @@ export interface Algorithm<I = unknown> {
   parse: (raw: Record<string, string>) => I;
   run: (input: I) => Step[];
 }
+
+/** Page-level I/O counters shared by the B-tree and LSM-tree models. */
+export interface Costs {
+  writes: number;
+  gets: number;
+  scans: number;
+  pagesWritten: number;
+  pagesRead: number;
+  getReads: number;
+  scanReads: number;
+  slotsOnDisk: number;
+  liveKeys: number;
+}
