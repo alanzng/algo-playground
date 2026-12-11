@@ -2,11 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { makeRng } from '../core/random';
 import { BTREE_MAX_KEYS, BTree } from './btreeModel';
 
-function leafDepths(t: BTree): number {
-  // levels() is root first; the last level holds the leaves
-  return t.levels().length;
-}
-
 describe('btree model', () => {
   it('stays sorted, balanced and within 3 keys per node after random puts and deletes', () => {
     const rng = makeRng(42);
@@ -24,9 +19,26 @@ describe('btree model', () => {
       expect(t.keys()).toEqual([...ref].sort((a, b) => a - b));
       const levels = t.levels();
       for (const level of levels) for (const n of level) expect(n.keys.length).toBeLessThanOrEqual(BTREE_MAX_KEYS);
-      expect(leafDepths(t)).toBe(levels.length);
+      expect(new Set(t.leafDepths())).toEqual(new Set([levels.length - 1]));
+      expect(t.leafChain()).toEqual(levels[levels.length - 1].map((n) => n.id));
       expect(t.costs().liveKeys).toBe(ref.size);
     }
+  });
+
+  it('page writes in the counters match the written ids in the events, with no duplicates per put', () => {
+    const t = new BTree();
+    const rng = makeRng(7);
+    const keys = [...Array.from({ length: 30 }, (_, i) => i + 1), ...Array.from({ length: 60 }, () => rng.randrange(100))];
+    let maxLevels = 0;
+    for (const k of keys) {
+      const before = t.costs().pagesWritten;
+      const ev = t.put(k);
+      const ids = ev.flatMap((e) => e.written);
+      expect(t.costs().pagesWritten - before).toBe(ids.length);
+      expect(new Set(ids).size).toBe(ids.length);
+      maxLevels = Math.max(maxLevels, t.levels().length);
+    }
+    expect(maxLevels).toBeGreaterThanOrEqual(3);
   });
 
   it('a put into a non-full leaf reads 1 page and writes 1 page', () => {

@@ -102,7 +102,7 @@ export class BTree {
     let newRight: Node = right;
     for (let depth = inner.length - 1; ; depth--) {
       const parent = depth >= 0 ? inner[depth] : undefined;
-      const split: BEvent = { kind: 'split', key, path, read: [], written: [], promoted };
+      const split: BEvent = { kind: 'split', key, path: [...path], read: [], written: [], promoted };
       events.push(split);
       if (!parent) {
         const root = this.newNode([promoted], [left.id, newRight.id]);
@@ -182,6 +182,30 @@ export class BTree {
     while (level.length > 0) {
       out.push(level.map((n) => ({ id: n.id, keys: [...n.keys] })));
       level = level.flatMap((n) => n.children.map((id) => this.node(id)));
+    }
+    return out;
+  }
+
+  /** Depth of every leaf reached through child links, left to right (root = 0). */
+  leafDepths(): number[] {
+    const out: number[] = [];
+    const walk = (id: number, d: number) => {
+      const n = this.node(id);
+      if (this.isLeaf(n)) out.push(d);
+      else n.children.forEach((c) => walk(c, d + 1));
+    };
+    walk(this.rootId, 0);
+    return out;
+  }
+
+  /** Leaf ids by following the next links from the leftmost leaf. */
+  leafChain(): number[] {
+    let n = this.node(this.rootId);
+    while (!this.isLeaf(n)) n = this.node(n.children[0]);
+    const out = [n.id];
+    while (n.next !== undefined) {
+      n = this.node(n.next);
+      out.push(n.id);
     }
     return out;
   }
