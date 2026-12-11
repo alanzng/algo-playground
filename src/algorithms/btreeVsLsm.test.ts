@@ -179,6 +179,38 @@ describe('btree vs lsm: captions agree with the counters', () => {
   });
 });
 
+describe('btree vs lsm: stale copies and tombstones', () => {
+  const lsmCaptions = (ops: string) => run(ops).filter((s) => s.vars.side === 'LSM-tree').map((s) => s.caption);
+  it('a delete only claims an old copy on disk when there is one', () => {
+    for (const ops of ['put 1, delete 1', 'delete 5'])
+      for (const c of lsmCaptions(ops)) expect(c).not.toMatch(/copy of|stale|until compaction/);
+    expect(lsmCaptions('delete 5')[0]).toMatch(/blind write/);
+    const del = lsmCaptions('put 1, put 2, put 3, put 4, delete 2').at(-1)!;
+    expect(del).toMatch(/The copy of 2 in f1 is now stale/);
+  });
+  it('a put that shadows a key in an L0 file draws that copy stale, before and at the flush', () => {
+    const steps = run('put 10, put 20, put 30, put 40, put 50, put 60, put 70, put 30');
+    const lsm = steps.filter((s) => s.vars.side === 'LSM-tree' && s.vars.op === 'put 30');
+    const mem = lsm.filter((s) => s.caption.startsWith('Put 30')).at(-1)!;
+    const flush = lsm.find((s) => s.caption.startsWith('The memtable is full'))!;
+    expect(mem.caption).toMatch(/The copy of 30 in f1 is now stale/);
+    for (const s of [mem, flush]) {
+      const f1 = view(s).l0.find((f) => f.id === 'f1')!;
+      expect(f1.entries.find((e) => e.key === 30)!.stale).toBe(true);
+      expect(f1.entries.find((e) => e.key === 20)!.stale).toBeUndefined();
+    }
+    expect(flush.caption).toMatch(/Older copies of 30 stay on disk as stale entries/);
+  });
+  it('compaction says what it dropped', () => {
+    const c = lsmCaptions('put 1, put 2, put 3, put 4, delete 1, delete 2, delete 3, delete 4').at(-1)!;
+    expect(c).toMatch(/every key was deleted, so nothing is written and it dropped 4 stale copies and 4 tombstones/);
+    expect(lsmCaptions(preset('Updates')).some((x) => /Compaction.*dropped \d+ stale copies/.test(x))).toBe(true);
+  });
+  it('Updates captions point out stale copies', () => {
+    expect(lsmCaptions(preset('Updates')).filter((c) => c.includes('stale')).length).toBeGreaterThan(3);
+  });
+});
+
 describe('btree vs lsm: presets tell their stories', () => {
   it('has the four presets in order, the first equal to the default', () => {
     expect(btreeVsLsm.presets!.map((p) => p.label)).toEqual(['Write-heavy', 'Read-heavy', 'Updates', 'Range scans']);

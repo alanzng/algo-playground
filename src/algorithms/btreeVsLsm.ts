@@ -171,6 +171,26 @@ function diskStats(mem: LsmEntry[], l0: LsmFile[], l1: LsmFile[]) {
   };
 }
 
+/** Stale flags for the structure as drawn: a file entry is stale when the memtable or a newer file holds its key. */
+function markStale(memtable: LsmEntry[], l0: LsmFile[], l1: LsmFile[]): Pick<StorageView, 'memtable' | 'l0' | 'l1'> {
+  const newer = new Set(memtable.map((e) => e.key));
+  const mark = (f: LsmFile): LsmFile => ({
+    id: f.id,
+    entries: f.entries.map((e) => ({ key: e.key, tombstone: e.tombstone, ...(newer.has(e.key) ? { stale: true } : {}) })),
+  });
+  const marked = l0.map((f) => {
+    const out = mark(f);
+    for (const e of f.entries) newer.add(e.key);
+    return out;
+  });
+  return { memtable, l0: marked, l1: l1.map(mark) };
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const listKeys = (keys: number[]) =>
+  keys.length <= 1 ? keys.join('') : `${keys.slice(0, -1).join(', ')} and ${keys[keys.length - 1]}`;
+const upFirst = (t: string) => t[0].toUpperCase() + t.slice(1);
+
 const winnerName = { btree: 'B-tree wins', lsm: 'LSM-tree wins', tie: 'a tie' };
 
 export const btreeVsLsm: Algorithm<Op[]> = {
@@ -352,6 +372,14 @@ export const btreeVsLsm: Algorithm<Op[]> = {
       if (op.kind === 'put' || op.kind === 'delete') {
         memWithKey = [...pre.mem.filter((e) => e.key !== op.key), { key: op.key, tombstone: op.kind === 'delete' }].sort((a, b) => a.key - b.key);
       }
+      // Where the key's newest disk copy was before this op, and whether the memtable already held it.
+      const opKey = op.kind === 'scan' ? undefined : op.key;
+      const inMem = pre.mem.some((e) => e.key === opKey);
+      let onDisk: { file: string; tombstone: boolean } | undefined;
+      for (const f of [...pre.l0, ...pre.l1]) {
+        const e = f.entries.find((x) => x.key === opKey);
+        if (e && !onDisk) onDisk = { file: f.id, tombstone: e.tombstone };
+      }
       let lWritten = 0;
       let lRead = 0;
       lEvents.forEach((ev, i) => {
@@ -367,11 +395,18 @@ export const btreeVsLsm: Algorithm<Op[]> = {
         };
         if (ev.kind === 'memtable') {
           const del = op.kind === 'delete';
+          const k = ev.key!;
           states.mem = 'window';
           notes.mem = del ? 'tombstone' : 'put';
-          caption = del
-            ? `Delete ${ev.key}: files can't change, so a tombstone goes into the memtable. Cost: no disk write yet, and the old copy stays until compaction.`
-            : `Put ${ev.key}: goes into the memtable in memory. Cost: no disk write yet.`;
+          const cost = del
+            ? `Delete ${k}: files can't change, so a tombstone goes into the memtable. Cost: no disk write yet.`
+            : `Put ${k}: goes into the memtable in memory. Cost: no disk write yet.`;
+          const copy = onDisk && (onDisk.tombstone ? `the tombstone for ${k} in ${onDisk.file}` : `the copy of ${k} in ${onDisk.file}`);
+          let extra: string;
+          if (inMem) extra = `It replaces the memtable's earlier entry for ${k}, which never reaches disk.`;
+          else if (copy) extra = `${upFirst(copy)} is now stale but still takes space until compaction.`;
+          else extra = del ? `The LSM doesn't check whether ${k} exists: a delete is a blind write.` : '';
+          caption = extra ? `${cost} ${extra}` : cost;
           line = del ? LSM_LINE.delete : LSM_LINE.put;
           if (more) struct = { memtable: memWithKey, l0: pre.l0, l1: pre.l1 };
         } else if (ev.kind === 'flush') {
@@ -380,7 +415,13 @@ export const btreeVsLsm: Algorithm<Op[]> = {
           lWritten += pages;
           states[id] = 'active';
           notes[id] = 'flush';
-          caption = `The memtable is full (${memWithKey.length} keys), so it flushes to a new file ${id}. Cost: ${pg(pages)} written.`;
+          const older = memWithKey.filter((e) => [...pre.l0, ...pre.l1].some((f) => f.entries.some((x) => x.key === e.key))).map((e) => e.key);
+          const tombs = memWithKey.filter((e) => e.tombstone).length;
+          caption = [
+            `The memtable is full (${memWithKey.length} keys), so it flushes to a new file ${id}. Cost: ${pg(pages)} written.`,
+            older.length > 0 ? `Older copies of ${listKeys(older)} stay on disk as stale entries until compaction.` : '',
+            tombs > 0 ? `Its ${plural(tombs, 'tombstone takes', 'tombstones take')} space too.` : '',
+          ].filter(Boolean).join(' ');
           line = LSM_LINE.flush;
           if (more) struct = { memtable: [], l0: [{ id, entries: memWithKey.map((e) => ({ ...e })) }, ...pre.l0], l1: pre.l1 };
         } else if (ev.kind === 'compact') {
@@ -391,7 +432,15 @@ export const btreeVsLsm: Algorithm<Op[]> = {
             states[id] = 'active';
             notes[id] = 'merged';
           }
-          caption = `Compaction merges ${ev.inputs!.join(', ')} into ${ev.written.join(', ') || 'nothing'}. Cost: ${pg(ev.read.length)} read, ${pg(written)} written, the price of fewer files and less space.`;
+          const dropped = [
+            ev.staleDropped ? plural(ev.staleDropped, 'stale copy', 'stale copies') : '',
+            ev.tombstonesDropped ? plural(ev.tombstonesDropped, 'tombstone', 'tombstones') : '',
+          ].filter(Boolean).join(' and ');
+          const cost = `Cost: ${pg(ev.read.length)} read, ${pg(written)} written, the price of fewer files and less space.`;
+          caption =
+            ev.written.length === 0
+              ? `Compaction merges ${ev.inputs!.join(', ')}: every key was deleted, so nothing is written and it dropped ${dropped}. ${cost}`
+              : `Compaction merges ${ev.inputs!.join(', ')} into ${ev.written.join(', ')}. The newest copy of each key wins, ${dropped ? `so it dropped ${dropped}` : 'and no key had an older copy to drop'}. ${cost}`;
           line = LSM_LINE.compact;
         } else if (ev.kind === 'get') {
           const checks = ev.checks as Check[];
@@ -447,6 +496,7 @@ export const btreeVsLsm: Algorithm<Op[]> = {
               : `Scan ${range}: merged ${ev.sources} source${ev.sources === 1 ? '' : 's'}. Bloom filters can't help with ranges, so every overlapping page is read. Cost: ${pg(reads)} read, ${returned}.`;
           line = LSM_LINE.scan;
         }
+        struct = markStale(struct.memtable, struct.l0, struct.l1);
         const counters: Costs = {
           ...(ev.kind === 'get' || ev.kind === 'scan' ? post : { ...post, pagesWritten: pre.costs.pagesWritten + lWritten, pagesRead: pre.costs.pagesRead + lRead }),
           ...diskStats(struct.memtable, struct.l0, struct.l1),

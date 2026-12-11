@@ -20,6 +20,10 @@ export interface LEvent {
   read: { file: string; page: number }[];
   /** Compact only: file ids merged away. */
   inputs?: string[];
+  /** Compact only: older copies of a key dropped because a newer one won. */
+  staleDropped?: number;
+  /** Compact only: tombstones dropped (each was the newest copy of its key). */
+  tombstonesDropped?: number;
   /** Get only, in search order. */
   checks?: Check[];
   /** Get only. */
@@ -97,6 +101,9 @@ export class Lsm {
     const merged = new Map<number, LsmEntry>();
     for (const f of [...l1In, ...[...this.level0].reverse()]) for (const e of f.entries) merged.set(e.key, e);
     const live = [...merged.values()].filter((e) => !e.tombstone).sort((a, b) => a.key - b.key);
+    const entriesIn = inputs.reduce((n, f) => n + f.entries.length, 0);
+    ev.tombstonesDropped = merged.size - live.length;
+    ev.staleDropped = entriesIn - merged.size;
     const out: DiskFile[] = [];
     for (let i = 0; i < live.length; i += PAGE) {
       const f = this.makeFile(live.slice(i, i + PAGE).map((e) => ({ key: e.key, tombstone: false })));
