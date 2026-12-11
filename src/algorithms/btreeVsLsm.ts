@@ -13,9 +13,9 @@ const MAX_KEY = 99;
 const BTREE_CODE = [
   '# B-tree: sorted pages, changed in place',
   'def put(key):',
-  '    leaf = find_leaf(key)         # inner pages are in memory',
-  '    leaf.insert(key)              # read the leaf, change it',
-  '    if leaf.is_full():',
+  '    leaf = read(find_leaf(key))   # inner pages are in memory',
+  '    leaf.insert(key)              # or overwrite it in place',
+  '    if len(leaf.keys) > 3:        # a page holds 3 keys',
   '        split(leaf)               # divide the page, update the parent',
   '    else:',
   '        write(leaf)               # every change is a page write',
@@ -26,9 +26,9 @@ const BTREE_CODE = [
   '    write(node, right, parent)    # a split writes several pages',
   '',
   'def delete(key):',
-  '    leaf = find_leaf(key)',
-  '    leaf.remove(key)',
-  '    write(leaf)',
+  '    leaf = read(find_leaf(key))',
+  '    if leaf.remove(key):          # no such key: nothing to write',
+  '        write(leaf)',
   '',
   'def get(key):',
   '    leaf = find_leaf(key)',
@@ -36,12 +36,14 @@ const BTREE_CODE = [
   '',
   'def scan(a, b):',
   '    leaf = find_leaf(a)',
-  '    while leaf and leaf.first_key <= b:',
-  '        out += read(leaf).range(a, b)',
+  '    while leaf:',
+  '        page = read(leaf)',
+  '        out += page.range(a, b)',
+  '        if page.last_key >= b: break',
   '        leaf = leaf.next          # leaves are linked in order',
 ];
 
-export const BTREE_LINE = { start: 1, put: 4, overflow: 6, split: 13, delete: 18, get: 22, scan: 27, done: 1 };
+export const BTREE_LINE = { start: 1, put: 8, overflow: 6, split: 13, delete: 18, missing: 17, get: 22, scan: 27, done: 1 };
 
 const LSM_CODE = [
   '# LSM-tree: buffer in memory, write sorted files',
@@ -279,25 +281,34 @@ export const btreeVsLsm: Algorithm<Op[]> = {
           case 'insert':
             caption =
               ev.written.length > 0
-                ? `Put ${ev.key}: read leaf page ${leaf}, add the key, write the page back. Cost: ${pg(ev.written.length)} written.`
-                : `Put ${ev.key}: leaf page ${leaf} is full (${BTREE_MAX_KEYS} keys max), so the insert forces a split.`;
+                ? `Put ${ev.key}: read leaf page ${leaf}, add the key, write the page back. Cost: ${pg(ev.read.length)} read, ${pg(ev.written.length)} written.`
+                : `Put ${ev.key}: leaf page ${leaf} is full (${BTREE_MAX_KEYS} keys max), so the insert forces a split. Cost so far: ${pg(ev.read.length)} read; the split pays the writes.`;
             if (ev.written.length === 0) line = BTREE_LINE.overflow;
             break;
           case 'overwrite':
-            caption = `Put ${ev.key}: the key is already there, so leaf page ${leaf} is rewritten in place. Cost: ${pg(ev.written.length)} written.`;
+            caption = `Put ${ev.key}: the key is already there, so leaf page ${leaf} is read and rewritten in place. Cost: ${pg(ev.read.length)} read, ${pg(ev.written.length)} written.`;
             break;
-          case 'split':
-            caption = `Split: the page divides in two and key ${ev.promoted} is ${splits++ === 0 ? 'copied' : 'moved'} up to the parent. This split writes ${pg(ev.written.length)}.`;
+          case 'split': {
+            // written = [left half, right half] plus the parent that gains a key, or a new root
+            const [, , up] = ev.written;
+            const newRoot = up !== undefined && !bPreLevels.some((lvl) => lvl.some((n) => n.id === up));
+            const verb = splits++ === 0 ? 'copied' : 'moved';
+            caption = newRoot
+              ? `Split: the page divides in two and key ${ev.promoted} is ${verb} up into a new root, so the tree grows a level. This split writes ${pg(ev.written.length)}.`
+              : `Split: the page divides in two and key ${ev.promoted} is ${verb} up to the parent. This split writes ${pg(ev.written.length)}.`;
             line = BTREE_LINE.split;
-            for (const id of ev.written) notes[`b${id}`] = 'split';
+            ev.written.forEach((id, i) => {
+              notes[`b${id}`] = i < 2 ? 'split' : newRoot ? 'new root' : `+${ev.promoted}`;
+            });
             break;
+          }
           case 'delete':
-            caption = `Delete ${ev.key}: read leaf page ${leaf}, remove the key, write the page back. Cost: ${pg(ev.written.length)} written.`;
+            caption = `Delete ${ev.key}: read leaf page ${leaf}, remove the key, write the page back. Cost: ${pg(ev.read.length)} read, ${pg(ev.written.length)} written.`;
             line = BTREE_LINE.delete;
             break;
           case 'missing':
             caption = `Delete ${ev.key}: not in the tree, but leaf page ${leaf} is still read to find out. Cost: 1 page read, none written.`;
-            line = BTREE_LINE.delete;
+            line = BTREE_LINE.missing;
             notes[leaf] = 'not here';
             break;
           case 'get':

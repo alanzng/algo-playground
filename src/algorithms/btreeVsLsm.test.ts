@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BTREE_LINE, btreeVsLsm, MAX_OPS } from './btreeVsLsm';
 import { codeFor } from '../core/code';
+import { makeRng } from '../core/random';
 import type { InputError } from '../core/parse';
 import type { Algorithm, Costs, Step, StorageView } from '../core/types';
 
@@ -17,6 +18,37 @@ const ratio = (c: Costs, k: 'wa' | 'get' | 'scan' | 'space') =>
         ? c.scanReads / c.scans
         : c.slotsOnDisk / c.liveOnDisk;
 const view = (s: Step) => s.view as StorageView;
+const PRESETS = ['Write-heavy', 'Read-heavy', 'Updates', 'Range scans'];
+
+/** A random workload of puts, gets, deletes and scans over a small key space, so keys repeat. */
+const randomOps = (seed: number): string => {
+  const rng = makeRng(seed);
+  return Array.from({ length: 5 + rng.randrange(36) }, () => {
+    const k = rng.randrange(40);
+    switch (rng.randrange(6)) {
+      case 0:
+        return `delete ${k}`;
+      case 1:
+        return `get ${k}`;
+      case 2:
+        return `scan ${k}-${Math.min(99, k + rng.randrange(25))}`;
+      default:
+        return `put ${k}`;
+    }
+  }).join(', ');
+};
+
+/** Page counts a caption states, e.g. "Cost: 1 page read, 2 pages written", "none written", "no disk write". */
+const stated = (caption: string) => {
+  const num = (re: RegExp) => {
+    const m = re.exec(caption);
+    return m ? Number(m[1]) : undefined;
+  };
+  return {
+    read: num(/(\d+) pages? read/),
+    written: num(/(\d+) pages? written/) ?? num(/writes (\d+) pages?/) ?? (/none written|no disk write/.test(caption) ? 0 : undefined),
+  };
+};
 
 describe('btree vs lsm: parsing', () => {
   it('accepts commas, newlines, mixed case and an en dash', () => {
@@ -114,6 +146,36 @@ describe('btree vs lsm: steps', () => {
     const v = view(last(steps));
     expect(v.summary!.length).toBeGreaterThan(0);
     for (const r of v.summary!) expect(last(steps).caption).toContain(r.metric);
+  });
+});
+
+describe('btree vs lsm: captions agree with the counters', () => {
+  const workloads = [...PRESETS.map((p) => [p, preset(p)]), ...Array.from({ length: 40 }, (_, i) => [`random #${i}`, randomOps(i + 1)])];
+  it.each(workloads)('%s: every page count a caption states is that step\'s counter change', (_, ops) => {
+    const steps = run(ops);
+    steps.forEach((s, i) => {
+      const v = view(s);
+      if (v.focus === 'both') return;
+      const now = v.counters[v.focus];
+      const before = view(steps[i - 1]).counters[v.focus];
+      const delta = { read: now.pagesRead - before.pagesRead, written: now.pagesWritten - before.pagesWritten };
+      const said = stated(s.caption);
+      const where = `${s.caption} (step ${i})`;
+      if (said.read !== undefined || delta.read > 0) expect(said.read, where).toBe(delta.read);
+      if (said.written !== undefined || delta.written > 0) expect(said.written, where).toBe(delta.written);
+    });
+  });
+  it('B-tree writes say they read the leaf as well', () => {
+    const captions = run('put 1, put 1, delete 1, put 2, put 3, put 4, put 5').filter((s) => s.vars.side === 'B-tree').map((s) => s.caption);
+    expect(captions.filter((c) => /^(Put|Delete) \d+:/.test(c)).every((c) => /1 page read/.test(c))).toBe(true);
+  });
+  it('split notes name the halves, the parent that gains a key, and a new root', () => {
+    const steps = run('put 1, put 2, put 3, put 4, put 5, put 6');
+    const notes = steps.filter((s) => s.caption.startsWith('Split')).map((s) => Object.values(view(s).notes).sort());
+    expect(notes).toEqual([
+      ['new root', 'split', 'split'],
+      ['+5', 'split', 'split'],
+    ]);
   });
 });
 
