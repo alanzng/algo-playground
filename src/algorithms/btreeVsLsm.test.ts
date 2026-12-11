@@ -119,6 +119,17 @@ describe('btree vs lsm: steps', () => {
     expect(final('put 1, put 2, get 1').summary!.map((r) => r.metric)).toEqual(['Write amplification', 'Pages read per get']);
     expect(run('put 1, put 2, get 1').every((s) => s.vars.side !== 'LSM-tree' || s.vars.space === '—')).toBe(true);
   });
+  it('the space variable is the acting side\'s own, as its counter on the stage shows it', () => {
+    const steps = run('put 1, put 2, get 1');
+    const b = steps.filter((s) => s.vars.side === 'B-tree');
+    expect(b.map((s) => s.vars.space)).toEqual(['3.0×', '1.5×', '1.5×']);
+    for (const ops of PRESETS.map(preset))
+      for (const s of run(ops)) {
+        if (s.vars.side === undefined || s.vars.side === 'both') continue;
+        const c = view(s).counters[s.vars.side === 'B-tree' ? 'btree' : 'lsm'];
+        expect(s.vars.space).toBe(c.liveOnDisk > 0 ? `${ratio(c, 'space').toFixed(1)}×` : '—');
+      }
+  });
   it('B-tree steps show the tree and counters from before a split until the split step', () => {
     const steps = run('put 1, put 2, put 3, put 4');
     const overflow = steps.find((s) => s.caption.startsWith('Put 4: leaf page b0 is full'))!;

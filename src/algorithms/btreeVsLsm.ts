@@ -141,8 +141,8 @@ const ratio = {
   scan: (c: Costs) => (c.scans > 0 ? c.scanReads / c.scans : 0),
   space: (c: Costs) => (c.liveOnDisk > 0 ? c.slotsOnDisk / c.liveOnDisk : 0),
 };
-const spaceText = (own: Costs, other: Costs) =>
-  own.liveOnDisk > 0 && other.liveOnDisk > 0 ? `${ratio.space(own).toFixed(1)}×` : '—';
+/** A side's own space amplification, as its counters on the stage show it ('—' until it has a live key on disk). */
+const spaceText = (c: Costs) => (c.liveOnDisk > 0 ? `${ratio.space(c).toFixed(1)}×` : '—');
 
 function summarise(b: Costs, l: Costs): SummaryRow[] {
   const rows: SummaryRow[] = [];
@@ -259,12 +259,12 @@ export const btreeVsLsm: Algorithm<Op[]> = {
       });
     };
     const structure = () => ({ btree: bt.levels(), memtable: ls.memtable(), l0: ls.l0(), l1: ls.l1() });
-    const actingVars = (op: string, side: 'B-tree' | 'LSM-tree', c: Costs, other: Costs) => ({
+    const actingVars = (op: string, side: 'B-tree' | 'LSM-tree', c: Costs) => ({
       op,
       side,
       pagesWritten: c.pagesWritten,
       pagesRead: c.pagesRead,
-      space: spaceText(c, other),
+      space: spaceText(c),
     });
 
     push(
@@ -355,7 +355,7 @@ export const btreeVsLsm: Algorithm<Op[]> = {
           0,
           line,
           caption,
-          actingVars(label, 'B-tree', counters, lsmBefore),
+          actingVars(label, 'B-tree', counters),
         );
       }
       const bAfter = bt.costs();
@@ -501,7 +501,7 @@ export const btreeVsLsm: Algorithm<Op[]> = {
           ...(ev.kind === 'get' || ev.kind === 'scan' ? post : { ...post, pagesWritten: pre.costs.pagesWritten + lWritten, pagesRead: pre.costs.pagesRead + lRead }),
           ...diskStats(struct.memtable, struct.l0, struct.l1),
         };
-        push({ focus: 'lsm', op: label, btree: bt.levels(), ...struct, states, notes, counters: { btree: bAfter, lsm: counters } }, 1, line, caption, actingVars(label, 'LSM-tree', counters, bAfter));
+        push({ focus: 'lsm', op: label, btree: bt.levels(), ...struct, states, notes, counters: { btree: bAfter, lsm: counters } }, 1, line, caption, actingVars(label, 'LSM-tree', counters));
       });
     }
 
