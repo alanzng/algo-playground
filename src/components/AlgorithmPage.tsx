@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Algorithm, Step } from '../core/types';
 import { useStepPlayer } from '../core/useStepPlayer';
 import { useMediaQuery } from '../core/useMediaQuery';
+import { codeFor } from '../core/code';
 import { ArrayStage } from './ArrayStage';
 import { GridStage } from './GridStage';
 import { TableStage } from './TableStage';
 import { SlotsStage } from './SlotsStage';
 import { DoorsStage } from './DoorsStage';
 import { BloomStage } from './BloomStage';
+import { StorageStage } from './StorageStage';
 import { CodePanel } from './CodePanel';
 import { Controls } from './Controls';
 import { InputForm } from './InputForm';
@@ -47,7 +49,7 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
   }, [steps]);
 
   const legendKeys = useMemo(() => usedStates(steps), [steps]);
-  const codeLine = algo.code[step.line - 1]?.trim();
+  const codeLine = codeFor(algo, step)[step.line - 1]?.trim();
 
   const idea = (
     <details className="disclosure idea" open={wide} key={`idea-${wide}`}>
@@ -127,8 +129,10 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
               <SlotsStage view={step.view} />
             ) : step.view.kind === 'doors' ? (
               <DoorsStage view={step.view} />
-            ) : (
+            ) : step.view.kind === 'bloom' ? (
               <BloomStage view={step.view} />
+            ) : (
+              <StorageStage view={step.view} />
             )}
           </div>
 
@@ -148,7 +152,7 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
 
         <div className="side">
           {roomy && idea}
-          <CodePanel code={algo.code} line={step.line} />
+          <CodePanel code={codeFor(algo, step)} line={step.line} tabs={algo.codeTabs} tab={step.tab ?? 0} />
           <section className="panel vars-panel" aria-label="Variables">
             <h2 className="panel-title">Variables</h2>
             {Object.keys(step.vars).length === 0 ? (

@@ -140,7 +140,42 @@ export interface BloomView {
   marker: number;
 }
 
-export type View = ArrayView | GridView | TableView | SlotsView | DoorsView | BloomView;
+export interface SummaryRow {
+  metric: string;
+  btree: string;
+  lsm: string;
+  winner: 'btree' | 'lsm' | 'tie';
+}
+
+/**
+ * A B+ tree and a leveled LSM-tree after the same operations, with the page
+ * I/O each has paid so far.
+ */
+export interface StorageView {
+  kind: 'storage';
+  focus: 'btree' | 'lsm' | 'both';
+  /** The operation being run, e.g. "put 7". */
+  op?: string;
+  /** B-tree levels, root first. */
+  btree: { id: number; keys: number[] }[][];
+  memtable: LsmEntry[];
+  l0: LsmFile[];
+  l1: LsmFile[];
+  /** Keys: 'b<nodeId>', 'mem', '<fileId>', '<fileId>:<page>'. */
+  states: Partial<Record<string, CellState>>;
+  /** Same keys; short text under a node or file, e.g. "split", "bloom: no". */
+  notes: Partial<Record<string, string>>;
+  counters: { btree: Costs; lsm: Costs };
+  /** Final step only. */
+  summary?: SummaryRow[];
+  /**
+   * Largest sizes in this run, so the stage keeps one height. `btreeWidths[d]`
+   * is the most nodes the level `d` steps above the leaves ever holds (leaves first).
+   */
+  reserve: { btreeLevels: number; btreeWidths: number[]; l0Files: number; l1Files: number };
+}
+
+export type View = ArrayView | GridView | TableView | SlotsView | DoorsView | BloomView | StorageView;
 
 export interface Step {
   view: View;
@@ -150,6 +185,8 @@ export interface Step {
   caption: string;
   /** Variables worth watching at this moment. */
   vars: Record<string, string | number | boolean>;
+  /** Index into `Algorithm.codeTabs` that `line` refers to. Defaults to 0. */
+  tab?: number;
 }
 
 export interface InputField {
@@ -171,7 +208,7 @@ export interface Preset {
 export interface Algorithm<I = unknown> {
   id: string;
   name: string;
-  category: 'Searching' | 'Sorting' | 'Arrays' | 'Graphs' | 'Dynamic Programming' | 'Probability';
+  category: 'Searching' | 'Sorting' | 'Arrays' | 'Graphs' | 'Dynamic Programming' | 'Probability' | 'Databases';
   difficulty: 'Easy' | 'Medium' | 'Hard';
   complexity: { time: string; space: string };
   /** One line: what problem it solves. */
@@ -180,6 +217,8 @@ export interface Algorithm<I = unknown> {
   idea: string[];
   /** Python source shown in the code panel, one entry per line. */
   code: string[];
+  /** Optional code tabs; when present a step's `tab` picks which one `line` is in. */
+  codeTabs?: { label: string; code: string[] }[];
   fields: InputField[];
   /** Optional one-click inputs, shown as buttons above the stage. */
   presets?: Preset[];
@@ -188,4 +227,32 @@ export interface Algorithm<I = unknown> {
   /** Turn raw field text into typed input. Throw an InputError (naming the field) with a friendly message on bad input. */
   parse: (raw: Record<string, string>) => I;
   run: (input: I) => Step[];
+}
+
+/** One LSM entry; `stale` marks a copy that a newer version of the same key shadows. */
+export interface LsmEntry {
+  key: number;
+  tombstone: boolean;
+  stale?: boolean;
+}
+
+/** An immutable sorted LSM file on disk. */
+export interface LsmFile {
+  id: string;
+  entries: LsmEntry[];
+}
+
+/** Page-level I/O counters shared by the B-tree and LSM-tree models. */
+export interface Costs {
+  writes: number;
+  gets: number;
+  scans: number;
+  pagesWritten: number;
+  pagesRead: number;
+  getReads: number;
+  scanReads: number;
+  slotsOnDisk: number;
+  liveKeys: number;
+  /** Live keys that have at least one entry in a disk file (the memtable does not count). */
+  liveOnDisk: number;
 }

@@ -28,6 +28,7 @@ You control the pace: step forward and back, scrub, or press play. You can also 
 | Probability | Birthday Paradox (Hash Set)      | O(√N) expected |
 | Probability | Monty Hall                       | O(games · doors) |
 | Probability | Bloom Filter                     | O(k) per word |
+| Databases | B-tree vs LSM-tree | B-tree O(log n) · LSM O(1) amortised write |
 
 ## Run it
 

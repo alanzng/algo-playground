@@ -13,11 +13,12 @@ import { lcs } from './lcs';
 import { birthdayParadox } from './birthdayParadox';
 import { montyHall } from './montyHall';
 import { bloomFilter } from './bloomFilter';
+import { btreeVsLsm } from './btreeVsLsm';
 
 /** Add a new algorithm here and it shows up in the sidebar and home page. */
-export const algorithms = [binarySearch, twoPointers, slidingWindow, bubbleSort, insertionSort, mergeSort, quickSort, bfsGrid, dfsIslands, houseRobber, lcs, birthdayParadox, montyHall, bloomFilter] as Algorithm[];
+export const algorithms = [binarySearch, twoPointers, slidingWindow, bubbleSort, insertionSort, mergeSort, quickSort, bfsGrid, dfsIslands, houseRobber, lcs, birthdayParadox, montyHall, bloomFilter, btreeVsLsm] as Algorithm[];
 
-export const categories = ['Searching', 'Arrays', 'Sorting', 'Graphs', 'Dynamic Programming', 'Probability'] as const;
+export const categories = ['Searching', 'Arrays', 'Sorting', 'Graphs', 'Dynamic Programming', 'Probability', 'Databases'] as const;
 
 export function findAlgorithm(id: string): Algorithm | undefined {
   return algorithms.find((a) => a.id === id);
