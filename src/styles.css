@@ -1786,6 +1786,444 @@ kbd {
   }
 }
 
+/* ---------- Storage (B-tree vs LSM-tree) ---------- */
+.storage-stage {
+  --slot: 26px;
+  --link: 18px;
+  --file-min: 82px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4) var(--space-5);
+  width: 100%;
+  min-width: 0;
+}
+.st-op {
+  grid-column: 1 / -1;
+  margin: 0;
+  text-align: center;
+  font: 600 14px var(--font-mono);
+  color: var(--text);
+}
+.st-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+/* the side not acting this step: still readable, clearly in the background */
+.st-side.is-idle {
+  opacity: 0.5;
+}
+.st-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font: 600 14px var(--font-sans);
+  color: var(--text);
+}
+.st-now {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 700 11px/1.6 var(--font-sans);
+}
+.st-now.is-off {
+  visibility: hidden;
+}
+
+/* An invisible copy at the run's largest size and the real content share one cell. */
+.st-reserve {
+  display: grid;
+  min-width: 0;
+}
+.st-reserve > * {
+  grid-area: 1 / 1;
+  align-self: start;
+  min-width: 0;
+}
+.st-reserve > .is-ghost {
+  visibility: hidden;
+}
+
+/* pages and their slots */
+.st-box {
+  position: relative;
+  display: inline-flex;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  transition: background-color var(--dur-fast), border-color var(--dur-fast), box-shadow var(--dur-fast), color var(--dur-fast);
+}
+.st-slot {
+  display: grid;
+  place-items: center;
+  width: var(--slot);
+  height: var(--slot);
+  font: 600 12px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+.st-slot + .st-slot {
+  border-left: 1px solid color-mix(in srgb, var(--border-strong) 60%, transparent);
+}
+.st-slot.is-empty {
+  color: var(--text-muted);
+}
+.st-entry.is-stale {
+  text-decoration: line-through 2px;
+  color: var(--text-muted);
+}
+.st-slot.is-hit {
+  text-decoration: underline 2px;
+  text-underline-offset: 3px;
+}
+/* Four keys squeezed into a 3-key page until the split: the page keeps its width
+   and the fourth key spills out of the corner, tilted. */
+.bt-node.is-over .st-slot {
+  width: calc(var(--slot) * 3 / 4);
+}
+.bt-node.is-over .st-slot.is-overflow {
+  /* full width, but it only takes a squeezed slot's room: the rest hangs over the leaf link */
+  width: var(--slot);
+  margin-right: calc(var(--slot) / -4);
+}
+.st-slot.is-overflow {
+  position: relative;
+  z-index: 1;
+  border: 2px dashed var(--text);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  transform: translate(5px, -9px) rotate(8deg);
+}
+/* Badge in the corner, as on the array stage, so "found" never relies on colour alone. */
+.st-mark {
+  position: absolute;
+  top: -9px;
+  right: -8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font: 700 11px/1 var(--font-sans);
+  background: var(--text);
+  color: var(--bg);
+}
+.st-note {
+  display: block;
+  height: 1.25em;
+  font: 500 11px/1.25 var(--font-sans);
+  color: var(--text);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* states: the same borders and fills as the colour-key swatches */
+.st-box.state-compare {
+  border-style: dashed;
+  border-color: var(--st-compare);
+  background: color-mix(in srgb, var(--st-compare) 28%, var(--surface-2));
+}
+.st-box.state-active {
+  border-color: var(--st-active);
+  box-shadow: 0 0 0 1px var(--st-active);
+  background: color-mix(in srgb, var(--st-active) 30%, var(--surface-2));
+}
+.st-box.state-window {
+  border-color: var(--st-window);
+  box-shadow: inset 0 3px 0 var(--st-window);
+  background: color-mix(in srgb, var(--st-window) 30%, var(--surface-2));
+}
+.st-box.state-found,
+.ls-page.state-found {
+  border-color: var(--st-found);
+  background: var(--st-found);
+  color: var(--on-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-found) 35%, transparent);
+}
+.st-box.state-found .st-slot,
+.ls-page.state-found .st-slot,
+.ls-page.state-found .st-entry.is-stale {
+  color: var(--on-accent);
+}
+.st-box.state-dim {
+  border-style: dotted;
+  border-color: var(--text-muted);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+/* B-tree: levels root first, leaves on the bottom row. Each level is a band, so
+   a level that wraps onto several lines still reads as one level. */
+.bt-levels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.bt-level {
+  position: relative;
+  padding: var(--space-3) var(--space-1) var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.bt-level.is-empty {
+  visibility: hidden;
+}
+.bt-level-name {
+  position: absolute;
+  top: -0.7em;
+  left: var(--space-2);
+  padding: 0 4px;
+  background: var(--surface);
+  font: 500 11px/1.3 var(--font-sans);
+  color: var(--text-muted);
+}
+.bt-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  gap: var(--space-2) var(--space-1);
+}
+.bt-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.bt-node-line {
+  display: flex;
+  align-items: center;
+}
+.bt-link {
+  display: grid;
+  place-items: center;
+  width: var(--link);
+  font: 600 13px var(--font-sans);
+  color: var(--text-muted);
+}
+.bt-link.is-last {
+  visibility: hidden;
+}
+/* centre the note under the page, not under the page plus its link */
+.bt-node-line:has(.bt-link) + .st-note {
+  margin-right: var(--link);
+}
+
+/* LSM-tree: memtable, then L0 and L1 files */
+.ls-level {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ls-label {
+  margin: 0;
+  font: 600 12px var(--font-sans);
+  color: var(--text);
+}
+.ls-label span {
+  margin-left: var(--space-1);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.ls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--space-3) var(--space-2);
+  /* room for the file names that sit on the top border */
+  padding-top: 6px;
+}
+.ls-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: min-content;
+  min-width: var(--file-min);
+}
+.ls-row .st-note {
+  height: 2.5em;
+  white-space: normal;
+}
+.ls-mem {
+  align-self: flex-start;
+}
+.ls-mem + .st-note {
+  align-self: flex-start;
+  text-align: left;
+}
+.ls-page {
+  position: relative;
+  display: flex;
+  transition: background-color var(--dur-fast), outline-color var(--dur-fast);
+}
+/* a page read from disk: dashed, like the "Read from disk" swatch */
+.ls-page.state-compare {
+  background: color-mix(in srgb, var(--st-compare) 28%, var(--surface-2));
+  outline: 2px dashed var(--st-compare);
+  outline-offset: -2px;
+}
+.ls-page + .ls-page {
+  border-left: 2px solid var(--border-strong);
+}
+.ls-id {
+  position: absolute;
+  top: -0.75em;
+  left: 6px;
+  z-index: 1;
+  padding: 0 3px;
+  background: var(--surface);
+  font: 600 10px/1.2 var(--font-mono);
+  color: var(--text-muted);
+}
+.ls-none {
+  font: 12px var(--font-sans);
+  color: var(--text-muted);
+}
+.ls-key {
+  margin: 0;
+  font: 11px/1.5 var(--font-sans);
+  color: var(--text-muted);
+}
+.ls-key .st-entry {
+  font: 600 12px var(--font-mono);
+  color: var(--text);
+}
+
+/* counters, or the final comparison in the same space */
+.st-foot {
+  grid-column: 1 / -1;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.st-counters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-2) var(--space-5);
+}
+.st-count-name {
+  margin: 0 0 var(--space-1);
+  font: 600 12px var(--font-sans);
+  color: var(--text-muted);
+}
+.st-count dl {
+  display: grid;
+  gap: 2px;
+  max-width: 240px;
+  margin: 0;
+}
+.st-count dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 13px;
+}
+.st-count dt {
+  color: var(--text-muted);
+}
+.st-count dd {
+  margin: 0;
+  font: 600 13px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.st-summary {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+}
+.st-summary caption {
+  caption-side: top;
+  padding-bottom: var(--space-1);
+  text-align: left;
+  font: 600 12px var(--font-sans);
+  color: var(--text-muted);
+}
+.st-summary th,
+.st-summary td {
+  padding: 3px var(--space-2) 3px 0;
+  text-align: left;
+  vertical-align: top;
+}
+.st-summary thead th {
+  font: 600 12px var(--font-sans);
+  color: var(--text-muted);
+}
+.st-summary thead th:first-child {
+  width: 40%;
+}
+.st-summary tbody tr {
+  border-top: 1px solid var(--border);
+}
+.st-summary tbody th {
+  font-weight: 500;
+}
+.st-val {
+  font: 600 13px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.st-summary .is-win .st-val {
+  color: var(--text);
+}
+.st-win,
+.st-tie {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--st-found);
+  border-radius: 999px;
+  font: 600 11px/1.5 var(--font-sans);
+  color: var(--st-found);
+  white-space: nowrap;
+}
+.st-tie {
+  border-color: var(--border-strong);
+  color: var(--text-muted);
+}
+
+/* narrow stage: the B-tree above the LSM-tree */
+@container (max-width: 640px) {
+  .storage-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width: 420px) {
+  .storage-stage {
+    --slot: 20px;
+    --link: 12px;
+    --file-min: 72px;
+    gap: var(--space-3);
+  }
+  .bt-level {
+    padding-inline: 2px;
+  }
+  .st-slot {
+    font-size: 11px;
+  }
+  .st-note {
+    font-size: 10px;
+  }
+  .st-counters {
+    gap: var(--space-2) var(--space-3);
+  }
+  .st-count dl div,
+  .st-summary {
+    font-size: 12px;
+  }
+  .st-count dt {
+    font-size: 11px;
+  }
+}
+
 /* ---------- Command palette (⌘K) ---------- */
 .palette {
   width: min(560px, calc(100vw - 32px));

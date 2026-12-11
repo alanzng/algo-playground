@@ -168,8 +168,11 @@ export interface StorageView {
   counters: { btree: Costs; lsm: Costs };
   /** Final step only. */
   summary?: SummaryRow[];
-  /** Largest sizes in this run, so the stage keeps one height. */
-  reserve: { btreeLevels: number; l0Files: number; l1Files: number };
+  /**
+   * Largest sizes in this run, so the stage keeps one height. `btreeWidths[d]`
+   * is the most nodes the level `d` steps above the leaves ever holds (leaves first).
+   */
+  reserve: { btreeLevels: number; btreeWidths: number[]; l0Files: number; l1Files: number };
 }
 
 export type View = ArrayView | GridView | TableView | SlotsView | DoorsView | BloomView | StorageView;

@@ -228,7 +228,7 @@ export const btreeVsLsm: Algorithm<Op[]> = {
       vars: Step['vars'],
     ) => {
       steps.push({
-        view: { kind: 'storage', ...view, reserve: { btreeLevels: 0, l0Files: 0, l1Files: 0 } },
+        view: { kind: 'storage', ...view, reserve: { btreeLevels: 0, btreeWidths: [], l0Files: 0, l1Files: 0 } },
         tab,
         line,
         caption,
@@ -454,8 +454,15 @@ export const btreeVsLsm: Algorithm<Op[]> = {
       { op: 'done', side: 'both', writes: bc.writes },
     );
 
+    const btreeLevels = Math.max(...steps.map((s) => (s.view as StorageView).btree.length));
     const reserve = {
-      btreeLevels: Math.max(...steps.map((s) => (s.view as StorageView).btree.length)),
+      btreeLevels,
+      btreeWidths: Array.from({ length: btreeLevels }, (_, d) =>
+        Math.max(...steps.map((s) => {
+          const tree = (s.view as StorageView).btree;
+          return tree[tree.length - 1 - d]?.length ?? 0;
+        })),
+      ),
       l0Files: Math.max(...steps.map((s) => (s.view as StorageView).l0.length)),
       l1Files: Math.max(...steps.map((s) => (s.view as StorageView).l1.length)),
     };

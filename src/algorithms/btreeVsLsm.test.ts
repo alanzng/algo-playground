@@ -68,6 +68,11 @@ describe('btree vs lsm: steps', () => {
     expect(r.l0Files).toBe(Math.max(...steps.map((s) => view(s).l0.length)));
     expect(r.l1Files).toBe(Math.max(...steps.map((s) => view(s).l1.length)));
     expect(r.btreeLevels).toBeGreaterThan(1);
+    expect(r.btreeWidths).toHaveLength(r.btreeLevels);
+    r.btreeWidths.forEach((w, d) =>
+      expect(w).toBe(Math.max(...steps.map((s) => view(s).btree[view(s).btree.length - 1 - d]?.length ?? 0))),
+    );
+    expect(r.btreeWidths[0]).toBe(10);
   });
   it('omits summary rows with no gets, no scans or no live keys', () => {
     expect(final('put 1, delete 1').summary!.map((r) => r.metric)).toEqual(['Write amplification']);
