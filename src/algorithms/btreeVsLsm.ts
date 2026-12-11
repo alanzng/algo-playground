@@ -69,11 +69,12 @@ const LSM_CODE = [
   '        if hit := read_page(f, key): return hit',
   '',
   'def scan(a, b):',
-  '    sources = [memtable] + files_overlapping(a, b)',
+  '    runs = [memtable] + l0 + [l1]  # L1 is one sorted run',
+  '    sources = [r for r in runs if r.has_keys_in(a, b)]',
   '    return merge(read_pages(s, a, b) for s in sources)',
 ];
 
-export const LSM_LINE = { start: 1, put: 3, delete: 8, flush: 11, compact: 17, get: 23, scan: 26, done: 1 };
+export const LSM_LINE = { start: 1, put: 3, delete: 8, flush: 11, compact: 17, get: 23, scan: 27, done: 1 };
 
 const csv = (xs: string[], per = 6) =>
   xs.reduce<string[]>((rows, x, i) => {
@@ -428,7 +429,11 @@ export const btreeVsLsm: Algorithm<Op[]> = {
           for (const r of ev.read) states[`${r.file}:${r.page}`] = 'compare';
           states.mem = 'window';
           for (const f of allFiles()) if (!ev.read.some((r) => r.file === f.id)) states[f.id] = 'dim';
-          caption = `Scan ${range}: merged ${ev.sources} source${ev.sources === 1 ? '' : 's'}. Bloom filters can't help with ranges, so every overlapping page is read. Cost: ${pg(reads)} read, ${ev.keys!.length} key${ev.keys!.length === 1 ? '' : 's'} returned.`;
+          const returned = `${ev.keys!.length} key${ev.keys!.length === 1 ? '' : 's'} returned`;
+          caption =
+            ev.sources === 0
+              ? `Scan ${range}: no file and no memtable key falls in ${range}, so there is nothing to read. Cost: ${pg(0)} read, ${returned}.`
+              : `Scan ${range}: merged ${ev.sources} source${ev.sources === 1 ? '' : 's'}. Bloom filters can't help with ranges, so every overlapping page is read. Cost: ${pg(reads)} read, ${returned}.`;
           line = LSM_LINE.scan;
         }
         const counters: Costs = {

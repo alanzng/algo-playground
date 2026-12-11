@@ -100,8 +100,10 @@ describe('btree vs lsm: steps', () => {
     expect(view(split).counters.btree.pagesWritten).toBe(6);
     expect(split.caption).toMatch(/copied up/);
   });
-  it('an empty scan is fine', () => {
-    expect(() => run('put 1, scan 50-60')).not.toThrow();
+  it('an empty scan is fine, and the memtable only counts as a source when it has keys in range', () => {
+    const lsmScan = (ops: string) => run(ops).find((s) => s.vars.side === 'LSM-tree' && s.vars.op?.toString().startsWith('scan'))!;
+    expect(lsmScan('put 1, scan 50-60').caption).toMatch(/nothing to read/);
+    expect(lsmScan('put 1, scan 0-5').caption).toMatch(/merged 1 source\./);
   });
   it('limits the run to MAX_OPS operations', () => {
     expect(MAX_OPS).toBe(40);

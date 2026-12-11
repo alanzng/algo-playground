@@ -172,13 +172,17 @@ describe('lsm model', () => {
     // L1 pages [4-6] and [7-8] overlap; L0 f6 holds 9..22 in pages [9,20,21] [22]: page 0 overlaps
     expect(ev.keys).toEqual([5, 6, 7, 8, 9]);
     expect(ev.read).toHaveLength(3);
-    expect(ev.sources).toBe(3);
+    // the memtable is empty, so only f6 and L1 are sources
+    expect(ev.sources).toBe(2);
     expect(l.costs().scanReads - before.scanReads).toBe(3);
     expect(l.costs().pagesRead - before.pagesRead).toBe(3);
     const none = l.scan(100, 200)[0];
     expect(none.read).toEqual([]);
-    expect(none.sources).toBe(1);
+    expect(none.sources).toBe(0);
     expect(none.keys).toEqual([]);
+    l.put(30);
+    expect(l.scan(5, 9)[0].sources).toBe(2); // 30 is outside 5-9: the memtable doesn't count
+    expect(l.scan(5, 30)[0].sources).toBe(3);
   });
 
   it('slotsOnDisk is pages x 3 over all files, memtable excluded', () => {

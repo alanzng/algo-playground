@@ -26,7 +26,7 @@ export interface LEvent {
   found?: boolean;
   /** Scan only. */
   keys?: number[];
-  /** Scan only: 1 (memtable) + L0 files touched + (L1 touched ? 1 : 0). */
+  /** Scan only: memtable (if it holds a key in range) + L0 files touched + (L1 touched ? 1 : 0). */
   sources?: number;
 }
 
@@ -172,7 +172,11 @@ export class Lsm {
     const add = (k: number, t: boolean) => {
       if (k >= from && k <= to && !merged.has(k)) merged.set(k, t);
     };
-    for (const [k, t] of this.mem) add(k, t);
+    let memTouched = false;
+    for (const [k, t] of this.mem) {
+      if (k >= from && k <= to) memTouched = true;
+      add(k, t);
+    }
     let l0Touched = 0;
     let l1Touched = false;
     const readFile = (f: DiskFile, isL1: boolean) => {
@@ -194,7 +198,7 @@ export class Lsm {
     for (const f of this.level0) readFile(f, false);
     for (const f of this.level1) readFile(f, true);
     ev.keys = [...merged].filter(([, t]) => !t).map(([k]) => k).sort((a, b) => a - b);
-    ev.sources = 1 + l0Touched + (l1Touched ? 1 : 0);
+    ev.sources = (memTouched ? 1 : 0) + l0Touched + (l1Touched ? 1 : 0);
     return [ev];
   }
 
