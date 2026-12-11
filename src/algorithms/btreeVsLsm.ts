@@ -227,24 +227,24 @@ function reason(r: SummaryRow, b: Costs, l: Costs, st: RunStats, files: LsmFile[
       const extra = b.pagesWritten - changed;
       const bt =
         (st.missing === 0 ? 'the B-tree rewrote a page on every write' : `the B-tree rewrote a page on ${changed} of its ${b.writes} writes`) +
-        (extra > 0 ? ` (+${pg(extra)} from ${plural(st.splits, 'split', 'splits')})` : '');
+        (extra > 0 ? `, plus ${extra} for ${plural(st.splits, 'split', 'splits')}` : '');
       const lsm =
-        `the LSM wrote in batches: ${plural(st.flushes, 'flush', 'flushes')} (${pg(st.flushPages)})` +
-        (st.compactions > 0 ? ` and ${plural(st.compactions, 'compaction', 'compactions')} (${pg(st.compactPages)})` : '');
+        `the LSM wrote ${pg(st.flushPages + st.compactPages)} in ${plural(st.flushes, 'flush', 'flushes')}` +
+        (st.compactions > 0 ? ` and ${plural(st.compactions, 'compaction', 'compactions')}` : '');
       return `${bt}, while ${lsm}`;
     }
     case 'Pages read per get': {
       const reads = l.getReads;
-      if (reads === 0) return 'each B-tree get read 1 leaf page, while the LSM answered every get from memory (memtable, key ranges and Bloom filters)';
+      if (reads === 0) return 'each B-tree get read 1 page, while the LSM answered every get from memory (memtable, key ranges and Bloom filters)';
       const why = [
         st.falsePositives > 0 ? `${st.falsePositives} of those reads ${st.falsePositives === 1 ? 'was a Bloom false positive' : 'were Bloom false positives'}` : '',
         st.freeGets > 0 ? `${plural(st.freeGets, 'get', 'gets')} read nothing` : '',
       ].filter(Boolean);
-      return `each B-tree get read 1 leaf page, while the LSM read ${pg(reads)} for ${plural(l.gets, 'get', 'gets')}${why.length ? `; ${why.join(', and ')}` : ''}`;
+      return `each B-tree get read 1 page, while the LSM read ${pg(reads)} for ${plural(l.gets, 'get', 'gets')}${why.length ? `; ${why.join(', and ')}` : ''}`;
     }
     case 'Pages per scan': {
-      const bt = `the B-tree's scans read ${pg(b.scanReads)} along its linked leaves`;
-      const lsm = `the LSM's scans merged ${plural(st.sources, 'source', 'sources')} and read ${pg(l.scanReads)}`;
+      const bt = `the B-tree read ${plural(b.scanReads, 'linked leaf', 'linked leaves')}`;
+      const lsm = `the LSM merged ${plural(st.sources, 'source', 'sources')} and read ${pg(l.scanReads)}`;
       if (r.winner === 'btree') return `${bt}, while ${lsm} (Bloom filters can't help with ranges)`;
       if (r.winner === 'tie') return `${bt}, and ${lsm}`;
       const why = [
@@ -265,8 +265,8 @@ function reason(r: SummaryRow, b: Costs, l: Costs, st: RunStats, files: LsmFile[
         tombs > 0 ? plural(tombs, 'tombstone', 'tombstones') : '',
         slack > 0 ? plural(slack, 'empty slot', 'empty slots') : '',
       ].filter(Boolean);
-      const bt = empty > 0 ? `the B-tree's part-full pages leave ${plural(empty, 'slot', 'slots')} empty` : "the B-tree's pages are full";
-      const lsm = parts.length > 0 ? `the LSM's files hold ${andList(parts)}` : "the LSM's files hold no stale copies, tombstones or empty slots";
+      const bt = empty > 0 ? `the B-tree's part-full pages have ${plural(empty, 'empty slot', 'empty slots')}` : "the B-tree's pages are full";
+      const lsm = parts.length > 0 ? `the LSM's files have ${andList(parts)}` : "the LSM's files have no stale copies, tombstones or empty slots";
       return `${bt}, while ${lsm}`;
     }
   }

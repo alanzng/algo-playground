@@ -168,13 +168,13 @@ describe('btree vs lsm: steps', () => {
   it('the final caption gives each preset\'s reasons', () => {
     const caption = (label: string) => last(run(preset(label))).caption;
     expect(caption('Write-heavy')).toMatch(
-      /Write amplification: LSM-tree wins, because the B-tree rewrote a page on every write \(\+\d+ pages from \d+ splits\), while the LSM wrote in batches: \d+ flushes \(\d+ pages\) and \d+ compactions/,
+      /Write amplification: LSM-tree wins, because the B-tree rewrote a page on every write, plus \d+ for \d+ splits, while the LSM wrote \d+ pages in \d+ flushes and \d+ compactions\./,
     );
-    expect(caption('Write-heavy')).toMatch(/the B-tree's part-full pages leave \d+ slots empty/);
-    expect(caption('Read-heavy')).toMatch(/Pages read per get: B-tree wins, because each B-tree get read 1 leaf page, while the LSM read \d+ pages for 12 gets; \d+ of those reads were Bloom false positives/);
-    expect(caption('Updates')).toMatch(/Space amplification: B-tree wins, because .*the LSM's files hold \d+ stale copies/);
+    expect(caption('Write-heavy')).toMatch(/Space amplification: LSM-tree wins, because the B-tree's part-full pages have \d+ empty slots/);
+    expect(caption('Read-heavy')).toMatch(/Pages read per get: B-tree wins, because each B-tree get read 1 page, while the LSM read \d+ pages for 12 gets; \d+ of those reads were Bloom false positives/);
+    expect(caption('Updates')).toMatch(/Space amplification: B-tree wins, because .*the LSM's files have \d+ stale copies/);
     expect(caption('Range scans')).toMatch(
-      /Pages per scan: B-tree wins, because the B-tree's scans read \d+ pages along its linked leaves, while the LSM's scans merged \d+ sources and read \d+ pages \(Bloom filters can't help with ranges\)/,
+      /Pages per scan: B-tree wins, because the B-tree read \d+ linked leaves, while the LSM merged \d+ sources and read \d+ pages \(Bloom filters can't help with ranges\)/,
     );
   });
   it('says so honestly when part-empty B-tree leaves make scans favour the LSM', () => {
