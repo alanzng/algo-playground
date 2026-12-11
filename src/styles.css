@@ -1812,9 +1812,18 @@ kbd {
   min-width: 0;
   transition: opacity var(--dur-fast) var(--ease-out);
 }
-/* the side not acting this step: still readable, clearly in the background */
+/* The side not acting this step sits in the background: its page outlines fade to
+   the plain border colour, and the side dims only to 0.85 so text keeps AA contrast
+   (muted text 4.9:1 on a page, 5.6:1 on the panel; keys 9.8:1). */
 .st-side.is-idle {
-  opacity: 0.5;
+  opacity: 0.85;
+}
+.st-side.is-idle .st-box,
+.st-side.is-idle .ls-page + .ls-page {
+  border-color: var(--border);
+}
+.st-side.is-idle .st-slot + .st-slot {
+  border-left-color: color-mix(in srgb, var(--border) 60%, transparent);
 }
 .st-title {
   display: flex;
