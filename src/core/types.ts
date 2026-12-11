@@ -190,6 +190,19 @@ export interface Algorithm<I = unknown> {
   run: (input: I) => Step[];
 }
 
+/** One LSM entry; `stale` marks a copy that a newer version of the same key shadows. */
+export interface LsmEntry {
+  key: number;
+  tombstone: boolean;
+  stale?: boolean;
+}
+
+/** An immutable sorted LSM file on disk. */
+export interface LsmFile {
+  id: string;
+  entries: LsmEntry[];
+}
+
 /** Page-level I/O counters shared by the B-tree and LSM-tree models. */
 export interface Costs {
   writes: number;
