@@ -30,6 +30,7 @@ You control the pace: step forward and back, scrub, or press play. You can also 
 | Probability | Bloom Filter                     | O(k) per word |
 | Databases | B-tree vs LSM-tree | B-tree O(log n) · LSM O(1) amortised write |
 | Design    | LRU Cache (Hash Map + Doubly Linked List) | O(1) per get / put |
+| Design    | LFU Cache (Hash Map + Frequency Buckets) | O(1) per get / put |
 
 ## Run it
 

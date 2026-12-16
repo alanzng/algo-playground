@@ -2425,6 +2425,11 @@ kbd {
   font: 12px var(--font-mono);
   letter-spacing: 0;
 }
+.cache-hint {
+  font: 400 12px var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
 
 .cache-map {
   display: grid;
@@ -2573,6 +2578,111 @@ kbd {
 @keyframes cache-in {
   from {
     opacity: 0;
+  }
+}
+
+/* ---------- LFU cache: buckets as columns ---------- */
+.lfu-area {
+  container-type: inline-size;
+  min-width: 0;
+}
+/*
+ * Top to bottom: the note of a key in hand, the key in hand, then the bucket
+ * lanes (a label, then up to `rows` keys, oldest on top).
+ */
+.lfu-grid {
+  --slot: min(128px, calc(100cqw / var(--cols)));
+  --box-w: calc(var(--slot) - 20px);
+  --box-h: 50px;
+  --note-h: 20px;
+  --label-h: 26px;
+  --gap: 14px;
+  --row: calc(var(--box-h) + var(--gap));
+  --lane-top: calc(var(--note-h) + var(--box-h) + 14px);
+  --stack-top: calc(var(--lane-top) + var(--label-h) + 12px);
+  position: relative;
+  width: calc(var(--slot) * var(--cols));
+  height: calc(var(--stack-top) + var(--rows) * var(--row));
+}
+.lfu-lane {
+  position: absolute;
+  top: var(--lane-top);
+  left: 0;
+  width: calc(var(--slot) - 8px);
+  height: calc(var(--label-h) + 12px + var(--rows) * var(--row) - var(--gap) + 8px);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  transform: translateX(calc(var(--x) * var(--slot)));
+  transition: transform var(--dur-move) var(--ease-out), border-color var(--dur-fast);
+  animation: cache-in var(--dur-move) var(--ease-out);
+}
+.lfu-lane.is-min {
+  border-style: solid;
+  border-color: var(--accent);
+}
+.lfu-freq {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--label-h);
+  font: 600 13px var(--font-mono);
+  color: var(--text-muted);
+}
+.lfu-lane.is-min .lfu-freq {
+  color: var(--text);
+}
+.lfu-min {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 700 11px/1.5 var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.lfu-item {
+  position: absolute;
+  top: 0;
+  left: 6px;
+  /* --hand: 1 for the key in hand (row above the lanes), 0 for one in a bucket at row --y. */
+  transform: translate(
+    calc(var(--x) * var(--slot)),
+    calc(var(--hand) * var(--note-h) + (1 - var(--hand)) * (var(--stack-top) + var(--y) * var(--row)))
+  );
+  transition: transform var(--dur-move) var(--ease-out);
+}
+.lfu-item.is-loose .cache-box {
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+}
+/* A key in hand has its note above it; a key in a bucket wears it on its top edge. */
+.lfu-note {
+  position: absolute;
+  left: calc(var(--box-w) / 2);
+  top: -9px;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg);
+  font: 600 12px/1.4 var(--font-sans);
+  white-space: nowrap;
+}
+.lfu-item.is-loose .lfu-note {
+  top: auto;
+  bottom: calc(100% + 3px);
+  background: none;
+}
+.lfu-empty {
+  position: absolute;
+  top: var(--stack-top);
+  left: 0;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+@container (max-width: 420px) {
+  .lfu-freq-word {
+    display: none;
   }
 }
 
