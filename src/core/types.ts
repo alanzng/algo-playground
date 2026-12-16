@@ -204,7 +204,36 @@ export interface LruView {
   notes: Partial<Record<string, string>>;
 }
 
-export type View = ArrayView | GridView | TableView | SlotsView | DoorsView | BloomView | StorageView | LruView;
+/**
+ * An LFU cache: a map from key to [value, freq], and one bucket per use count
+ * holding the keys used exactly that many times, oldest first.
+ */
+export interface LfuView {
+  kind: 'lfu';
+  capacity: number;
+  /** Every call in order, the constructor first; `out` is what it returned, once it has. */
+  tape: { label: string; out?: string }[];
+  /** Index into `tape` of the call running now; `tape.length` once all are done. */
+  current: number;
+  /** key → [value, freq], in Python dict order. */
+  nodes: { key: number; value: number; freq: number }[];
+  /** A key just looked up that is not in the cache. */
+  probe?: number;
+  /** Buckets in use, lowest count first; each bucket's keys oldest first. */
+  buckets: { freq: number; keys: number[] }[];
+  minFreq: number;
+  /**
+   * A key in no bucket: taken out to move up one, just made, or evicted. It
+   * floats above where the bucket for `freq` sits (or would sit).
+   */
+  loose?: { key: number; value: number; freq: number };
+  /** Keys: 'n<key>' for a key in a bucket or in hand, 'm<key>' for a map entry. */
+  states: Partial<Record<string, CellState>>;
+  /** Same keys as `states`: a word or two on a key, e.g. "next out", "evicted". */
+  notes: Partial<Record<string, string>>;
+}
+
+export type View = ArrayView | GridView | TableView | SlotsView | DoorsView | BloomView | StorageView | LruView | LfuView;
 
 export interface Step {
   view: View;

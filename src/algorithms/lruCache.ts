@@ -1,7 +1,6 @@
 import type { Algorithm, CellState, LruView, Step } from '../core/types';
 import { InputError, parseInteger } from '../core/parse';
-
-export type Op = { name: 'get'; key: number } | { name: 'put'; key: number; value: number };
+import { MAX_OPS, callLabel, parseOps, type Op } from './cacheCalls';
 
 interface Input {
   capacity: number;
@@ -9,47 +8,8 @@ interface Input {
 }
 
 export const MAX_CAPACITY = 5;
-export const MAX_OPS = 20;
-const MAX_NUMBER = 999;
 
 const EXAMPLE = 'put 1 1, put 2 2, get 1, put 3 3, get 2, put 4 4, get 1, get 3, get 4';
-const HELP = 'Each call is get KEY or put KEY VALUE, e.g. put 1 1, get 1.';
-
-/**
- * Read calls written as "put 1 1, get 1", "put(1, 1); get(1)" or lines pasted
- * from LeetCode's explanation ("lRUCache.put(1, 1); // cache is {1=1}").
- */
-export function parseOps(text: string): Op[] {
-  const field = 'ops';
-  const chunks = text
-    .replace(/\/\/.*$/gm, '') // comments
-    .replace(/\(([^)]*)\)/g, (_, args: string) => ` ${args.replace(/,/g, ' ')} `) // put(1, 1) → put 1 1
-    .split(/[,;\n]/)
-    .map((c) => c.trim().replace(/^[A-Za-z_]\w*\./, '')) // lRUCache.put → put
-    .filter((c) => c !== '');
-  if (chunks.length === 0) throw new InputError(`Calls is empty. ${HELP}`, field);
-  if (chunks.length > MAX_OPS) throw new InputError(`That is ${chunks.length} calls. Keep it to ${MAX_OPS}.`, field);
-
-  return chunks.map((chunk) => {
-    const shown = chunk.replace(/\s+/g, ' ');
-    if (/lrucache/i.test(chunk))
-      throw new InputError('Set the capacity in its own field, and list only get and put calls here.', field);
-    const [word, ...args] = chunk.split(/\s+/);
-    const name = word.toLowerCase();
-    if ((name !== 'get' && name !== 'put') || args.some((a) => !/^-?\d+$/.test(a)))
-      throw new InputError(`Can't read "${shown}". ${HELP}`, field);
-    const nums = args.map(Number);
-    for (const n of nums)
-      if (n < 0 || n > MAX_NUMBER)
-        throw new InputError(`Keep keys and values from 0 to ${MAX_NUMBER} ("${shown}" has ${n}).`, field);
-    if (name === 'get') {
-      if (nums.length !== 1) throw new InputError(`get takes one key: "${shown}".`, field);
-      return { name, key: nums[0] };
-    }
-    if (nums.length !== 2) throw new InputError(`put needs a key and a value: "${shown}".`, field);
-    return { name, key: nums[0], value: nums[1] };
-  });
-}
 
 const CODE = [
   'class Node:',
@@ -110,8 +70,6 @@ const LINE = {
   unlinkLru: 37,
   delMap: 38,
 };
-
-const label = (op: Op) => (op.name === 'get' ? `get(${op.key})` : `put(${op.key}, ${op.value})`);
 
 interface Frame {
   states?: Record<string, CellState>;
@@ -175,7 +133,7 @@ export const lruCache: Algorithm<Input> = {
     const map = new Map<number, number>();
     /** Linked nodes, head side first. */
     let list: { key: number; value: number }[] = [];
-    const tape: LruView['tape'] = [{ label: `LRUCache(${capacity})` }, ...ops.map((op) => ({ label: label(op) }))];
+    const tape: LruView['tape'] = [{ label: `LRUCache(${capacity})` }, ...ops.map((op) => ({ label: callLabel(op) }))];
     let current = 0;
     /** The call that last used each key, for saying why a key is the LRU one. */
     const lastUsed = new Map<number, string>();

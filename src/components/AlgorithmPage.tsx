@@ -11,6 +11,7 @@ import { DoorsStage } from './DoorsStage';
 import { BloomStage } from './BloomStage';
 import { StorageStage } from './StorageStage';
 import { LruStage } from './LruStage';
+import { LfuStage } from './LfuStage';
 import { CodePanel } from './CodePanel';
 import { Controls } from './Controls';
 import { InputForm } from './InputForm';
@@ -134,8 +135,10 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
               <BloomStage view={step.view} />
             ) : step.view.kind === 'storage' ? (
               <StorageStage view={step.view} />
-            ) : (
+            ) : step.view.kind === 'lru' ? (
               <LruStage view={step.view} />
+            ) : (
+              <LfuStage view={step.view} />
             )}
           </div>
 
