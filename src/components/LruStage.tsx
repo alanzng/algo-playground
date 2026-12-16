@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { CellState, LruView } from '../core/types';
 import { STATE_MARK } from './Legend';
+import { CacheMap, CallTape } from './CacheParts';
 
 interface Item {
   id: string;
@@ -43,43 +44,12 @@ export function LruStage({ view }: { view: LruView }) {
     (loose ? ` Node ${loose.key} is out of the list${notes[`n${loose.key}`] ? ` (${notes[`n${loose.key}`]})` : ''}.` : '');
 
   return (
-    <div className="lru-stage" role="img" aria-label={aria}>
-      <ol className="lru-tape" aria-hidden="true">
-        {tape.map((t, i) => (
-          <li key={i} className={`lru-call ${i < current ? 'is-done' : i === current ? 'is-now' : 'is-next'}`}>
-            <code>{t.label}</code>
-            <span className={`lru-out${t.out === '-1' ? ' is-miss' : ''}`}>{i <= current ? (t.out ?? '…') : ''}</span>
-          </li>
-        ))}
-      </ol>
+    <div className="cache-stage" role="img" aria-label={aria}>
+      <CallTape tape={tape} current={current} />
+      <CacheMap entries={map.map((key) => ({ key, ptr: 'node' }))} probe={probe} states={states} capacity={capacity} />
 
-      <div className="lru-row" aria-hidden="true">
-        <span className="lru-label">
-          map <span className="lru-count">{map.length}/{capacity}</span>
-        </span>
-        <ul className="lru-map" style={{ '--cols': capacity + 2 } as CSSProperties}>
-          {map.map((k) => (
-            <li key={k} className={`lru-mkey state-${states[`m${k}`] ?? 'default'}`}>
-              <span className="mono">{k}</span>
-              <span className="lru-ptr">
-                →<span className="lru-ptr-word"> node</span>
-              </span>
-            </li>
-          ))}
-          {map.length === 0 && probe === undefined && <li className="lru-map-empty">empty</li>}
-          {probe !== undefined && (
-            <li key={`probe-${probe}`} className={`lru-mkey is-probe state-${states[`m${probe}`] ?? 'default'}`}>
-              <span className="mono">{probe}</span>
-              <span className="lru-ptr">
-                ✗<span className="lru-ptr-word"> missing</span>
-              </span>
-            </li>
-          )}
-        </ul>
-      </div>
-
-      <div className="lru-row lru-row--list" aria-hidden="true">
-        <span className="lru-label">list</span>
+      <div className="cache-row cache-row--list" aria-hidden="true">
+        <span className="cache-label">list</span>
         <div className="lru-list" style={{ '--slots': slots } as CSSProperties}>
           <div className="lru-track">
             {items.map((it) => {
@@ -89,14 +59,14 @@ export function LruStage({ view }: { view: LruView }) {
               return (
                 <div
                   key={it.id}
-                  className={`lru-item state-${state}${it.sentinel ? ' is-sentinel' : ''}${it.row ? ' is-loose' : ''}${it.linked ? ' is-linked' : ''}`}
+                  className={`lru-item cache-node state-${state}${it.sentinel ? ' is-sentinel' : ''}${it.row ? ' is-loose' : ''}${it.linked ? ' is-linked' : ''}`}
                   style={{ '--x': it.slot, '--y': it.row } as CSSProperties}
                 >
-                  <div className="lru-box">
+                  <div className="cache-box">
                     {mark && <span className="array-mark">{mark}</span>}
-                    <span className="lru-key">{it.text}</span>
-                    {it.value !== undefined && <span className="lru-val">
-                        <span className="lru-val-word">val </span>
+                    <span className="cache-key">{it.text}</span>
+                    {it.value !== undefined && <span className="cache-val">
+                        <span className="cache-val-word">val </span>
                         {it.value}
                       </span>}
                   </div>

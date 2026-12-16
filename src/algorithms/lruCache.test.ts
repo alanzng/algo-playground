@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { lruCache, parseOps, type Op } from './lruCache';
+import { lruCache } from './lruCache';
+import { parseOps, type Op } from './cacheCalls';
 import { makeRng } from '../core/random';
 import type { LruView, Step } from '../core/types';
 
