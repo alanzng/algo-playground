@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { algorithms } from './index';
+import { codeFor } from '../core/code';
 import { binarySearch } from './binarySearch';
 import { twoPointers } from './twoPointers';
 import { slidingWindow } from './slidingWindow';
@@ -27,7 +28,7 @@ describe('every algorithm', () => {
       expect(steps.length).toBeGreaterThan(2);
       for (const s of steps) {
         expect(s.line).toBeGreaterThanOrEqual(1);
-        expect(s.line).toBeLessThanOrEqual(algo.code.length);
+        expect(s.line).toBeLessThanOrEqual(codeFor(algo, s).length);
         expect(s.caption.length).toBeGreaterThan(0);
       }
     });
