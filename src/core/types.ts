@@ -140,7 +140,35 @@ export interface BloomView {
   marker: number;
 }
 
-export type View = ArrayView | GridView | TableView | SlotsView | DoorsView | BloomView;
+/**
+ * An LRU cache: a hash map from key to node, and a doubly linked list of those
+ * nodes from most to least recently used, between dummy head and tail nodes.
+ */
+export interface LruView {
+  kind: 'lru';
+  capacity: number;
+  /** Every call in order, the constructor first; `out` is what it returned, once it has. */
+  tape: { label: string; out?: string }[];
+  /** Index into `tape` of the call running now; `tape.length` once all are done. */
+  current: number;
+  /** Keys in the map, in Python dict order. */
+  map: number[];
+  /** A key just looked up that is not in the map. */
+  probe?: number;
+  /** Linked nodes from head to tail: most recently used first. */
+  list: { key: number; value: number }[];
+  /**
+   * A node outside the list: just unlinked, just made, or evicted. It floats
+   * above list slot `at` (head is slot 0, the first node slot 1).
+   */
+  loose?: { key: number; value: number; at: number };
+  /** Keys: 'n<key>' for a node, 'm<key>' for a map entry, 'head', 'tail'. */
+  states: Partial<Record<string, CellState>>;
+  /** Same keys as `states`: a word or two beside a node, e.g. "new", "evicted". */
+  notes: Partial<Record<string, string>>;
+}
+
+export type View = ArrayView | GridView | TableView | SlotsView | DoorsView | BloomView | LruView;
 
 export interface Step {
   view: View;
@@ -171,7 +199,7 @@ export interface Preset {
 export interface Algorithm<I = unknown> {
   id: string;
   name: string;
-  category: 'Searching' | 'Sorting' | 'Arrays' | 'Graphs' | 'Dynamic Programming' | 'Probability';
+  category: 'Searching' | 'Sorting' | 'Arrays' | 'Graphs' | 'Dynamic Programming' | 'Probability' | 'Design';
   difficulty: 'Easy' | 'Medium' | 'Hard';
   complexity: { time: string; space: string };
   /** One line: what problem it solves. */

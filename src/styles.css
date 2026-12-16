@@ -791,13 +791,17 @@ main:focus {
 }
 
 .state-compare .array-box,
-.tcell.state-compare {
+.tcell.state-compare,
+.lru-item.state-compare .lru-box,
+.lru-mkey.state-compare {
   border-style: dashed;
   border-color: var(--st-compare);
   background: color-mix(in srgb, var(--st-compare) 28%, var(--surface-2));
 }
 .state-active .array-box,
-.tcell.state-active {
+.tcell.state-active,
+.lru-item.state-active .lru-box,
+.lru-mkey.state-active {
   /* "picked up": lifted and thick-bordered */
   transform: translateY(-8px);
   border-width: 3px;
@@ -805,30 +809,40 @@ main:focus {
   background: color-mix(in srgb, var(--st-active) 30%, var(--surface-2));
 }
 .state-swap .array-box,
-.tcell.state-swap {
+.tcell.state-swap,
+.lru-item.state-swap .lru-box,
+.lru-mkey.state-swap {
   border-color: var(--st-swap);
   background: color-mix(in srgb, var(--st-swap) 30%, var(--surface-2));
 }
 .state-window .array-box,
-.tcell.state-window {
+.tcell.state-window,
+.lru-item.state-window .lru-box,
+.lru-mkey.state-window {
   border-top-width: 6px;
   border-color: var(--st-window);
   background: color-mix(in srgb, var(--st-window) 30%, var(--surface-2));
 }
 .state-sorted .array-box,
-.tcell.state-sorted {
+.tcell.state-sorted,
+.lru-item.state-sorted .lru-box,
+.lru-mkey.state-sorted {
   border-color: color-mix(in srgb, var(--st-sorted) 60%, var(--border-strong));
   background: color-mix(in srgb, var(--st-sorted) 22%, var(--surface-2));
 }
 .state-found .array-box,
-.tcell.state-found {
+.tcell.state-found,
+.lru-item.state-found .lru-box,
+.lru-mkey.state-found {
   border-color: var(--st-found);
   background: var(--st-found);
   color: var(--on-accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-found) 35%, transparent);
 }
 .state-dim .array-box,
-.tcell.state-dim {
+.tcell.state-dim,
+.lru-item.state-dim .lru-box,
+.lru-mkey.state-dim {
   /* readable (7:1) but clearly out of play */
   background: transparent;
   border-style: dotted;
@@ -1868,6 +1882,235 @@ kbd {
 }
 .palette-esc {
   flex: none;
+}
+
+/* ---------- LRU cache ---------- */
+.lru-stage {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+}
+.lru-tape {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lru-call {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  transition: background-color var(--dur-fast), border-color var(--dur-fast);
+}
+.lru-call code {
+  font-size: 13px;
+}
+.lru-call.is-next code {
+  color: var(--text-muted);
+}
+.lru-call.is-now {
+  border-color: var(--st-active);
+  box-shadow: inset 0 0 0 1px var(--st-active);
+  background: color-mix(in srgb, var(--st-active) 16%, var(--bg));
+}
+.lru-out {
+  min-height: 1.4em;
+  font: 600 13px/1.4 var(--font-mono);
+}
+.lru-out.is-miss {
+  color: var(--st-compare);
+}
+
+.lru-row {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+.lru-label {
+  display: flex;
+  flex-direction: column;
+  font: 600 12px/1.3 var(--font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.lru-count {
+  font: 12px var(--font-mono);
+  letter-spacing: 0;
+}
+
+.lru-map {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 84px));
+  gap: 6px;
+  min-height: 38px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lru-mkey {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 38px;
+  padding: 0 4px;
+  overflow: hidden;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  white-space: nowrap;
+  animation: lru-in var(--dur-move) var(--ease-out);
+  transition: background-color var(--dur-fast), border-color var(--dur-fast);
+}
+.lru-mkey .mono {
+  font-weight: 700;
+}
+.lru-mkey.is-probe {
+  border-style: dashed;
+}
+.lru-map-empty {
+  align-self: center;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.lru-ptr {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Both read the list's width, so the end labels line up with the track. */
+.lru-list {
+  container-type: inline-size;
+  min-width: 0;
+}
+.lru-track,
+.lru-ends {
+  --slot: min(96px, calc(100cqw / var(--slots)));
+  --link: clamp(14px, calc(var(--slot) * 0.26), 24px);
+  --box-w: calc(var(--slot) - var(--link));
+  --box-h: clamp(44px, calc(var(--slot) * 0.7), 58px);
+  --note-h: 20px;
+  --gap-y: 14px;
+  width: calc(var(--slot) * var(--slots));
+}
+/* Two rows: nodes out of the list float above it, with their note above them. */
+.lru-track {
+  position: relative;
+  height: calc(2 * var(--note-h) + 2 * var(--box-h) + var(--gap-y));
+}
+.lru-item {
+  position: absolute;
+  top: calc(var(--note-h) + var(--box-h) + var(--gap-y));
+  left: 0;
+  width: var(--slot);
+  transform: translate(calc(var(--x) * var(--slot)), calc(var(--y) * -1 * (var(--box-h) + var(--gap-y))));
+  transition: transform var(--dur-move) var(--ease-out);
+}
+.lru-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: var(--box-w);
+  height: var(--box-h);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  animation: lru-in var(--dur-move) var(--ease-out);
+  transition: background-color var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast),
+    transform var(--dur-fast) var(--ease-out);
+}
+.lru-key {
+  font: 700 clamp(13px, calc(var(--slot) * 0.24), 20px) / 1.1 var(--font-mono);
+}
+.lru-val {
+  font: 12px/1.2 var(--font-mono);
+  color: var(--text-muted);
+}
+.lru-item.state-found .lru-val {
+  color: inherit;
+}
+.lru-item.is-sentinel .lru-box {
+  border-style: dashed;
+  background: transparent;
+}
+.lru-item.is-sentinel .lru-key {
+  font: 600 12px var(--font-sans);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.lru-item.is-loose .lru-box {
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+}
+/* Out-of-list nodes already float in their own row: no extra lift. */
+.lru-item.state-active .lru-box {
+  transform: none;
+}
+/* The prev/next pair to the following item. */
+.lru-item.is-linked::after {
+  content: '⇄';
+  position: absolute;
+  top: calc(var(--box-h) / 2);
+  left: var(--box-w);
+  width: var(--link);
+  transform: translateY(-50%);
+  text-align: center;
+  font-size: clamp(12px, calc(var(--link) * 0.8), 18px);
+  line-height: 1;
+  color: var(--text-muted);
+}
+.lru-note {
+  position: absolute;
+  top: calc(var(--box-h) + 3px);
+  left: calc(var(--box-w) / 2);
+  transform: translateX(-50%);
+  font: 600 12px/1.3 var(--font-sans);
+  white-space: nowrap;
+}
+.lru-item.is-loose .lru-note {
+  top: auto;
+  bottom: calc(100% + 3px);
+}
+.lru-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+@keyframes lru-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Narrow: labels go above their row, and nodes drop the "val" word. */
+@container (max-width: 520px) {
+  .lru-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .lru-label {
+    flex-direction: row;
+    gap: var(--space-2);
+  }
+  .lru-ptr-word,
+  .lru-val-word {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

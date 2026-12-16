@@ -8,6 +8,7 @@ import { TableStage } from './TableStage';
 import { SlotsStage } from './SlotsStage';
 import { DoorsStage } from './DoorsStage';
 import { BloomStage } from './BloomStage';
+import { LruStage } from './LruStage';
 import { CodePanel } from './CodePanel';
 import { Controls } from './Controls';
 import { InputForm } from './InputForm';
@@ -127,8 +128,10 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
               <SlotsStage view={step.view} />
             ) : step.view.kind === 'doors' ? (
               <DoorsStage view={step.view} />
-            ) : (
+            ) : step.view.kind === 'bloom' ? (
               <BloomStage view={step.view} />
+            ) : (
+              <LruStage view={step.view} />
             )}
           </div>
 
