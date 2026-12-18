@@ -31,6 +31,7 @@ You control the pace: step forward and back, scrub, or press play. You can also 
 | Databases | B-tree vs LSM-tree | B-tree O(log n) · LSM O(1) amortised write |
 | Design    | LRU Cache (Hash Map + Doubly Linked List) | O(1) per get / put |
 | Design    | LFU Cache (Hash Map + Frequency Buckets) | O(1) per get / put |
+| Design    | Find Median from Data Stream (Two Heaps) | O(log n) per addNum, O(1) per findMedian |
 
 ## Run it
 
