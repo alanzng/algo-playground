@@ -233,7 +233,34 @@ export interface LfuView {
   notes: Partial<Record<string, string>>;
 }
 
-export type View = ArrayView | GridView | TableView | SlotsView | DoorsView | BloomView | StorageView | LruView | LfuView;
+/**
+ * Find Median from Data Stream: lo, a max-heap of the smaller half, and hi, a
+ * min-heap of the larger half, each in heapq list order.
+ */
+export interface MedianView {
+  kind: 'median';
+  /** Every call in order, the constructor first; `out` is what it returned, once it has. */
+  tape: { label: string; out?: string }[];
+  /** Index into `tape` of the call running now; `tape.length` once all are done. */
+  current: number;
+  /** Real values (lo's are not negated); `id` follows a number as it moves, so it slides. */
+  lo: { id: number; value: number }[];
+  hi: { id: number; value: number }[];
+  /** A number just popped from one heap and not yet pushed into the other. */
+  loose?: { id: number; value: number };
+  /** What findMedian is returning: '?' while it checks, then the value. */
+  median?: string;
+  /** Keys: 'n<id>'. */
+  states: Partial<Record<string, CellState>>;
+  /** Same keys: the variable a number in hand is held in, "x" or "y". */
+  notes: Partial<Record<string, string>>;
+  /** Most tree rows either heap needs in this run (at least 2), so the stage keeps one height. */
+  rows: number;
+  /** Numbers added in the whole run, so the sorted row keeps one width. */
+  most: number;
+}
+
+export type View = ArrayView | GridView | TableView | SlotsView | DoorsView | BloomView | StorageView | LruView | LfuView | MedianView;
 
 export interface Step {
   view: View;

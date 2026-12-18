@@ -2702,6 +2702,174 @@ kbd {
   }
 }
 
+/* ---------- Find Median from Data Stream: two heaps ---------- */
+.mf-area {
+  container-type: inline-size;
+  min-width: 0;
+}
+/*
+ * Titles on top, then `rows` tree rows. lo's tree takes the left 43% of the
+ * width, hi's the right 43%, and the hand column the middle. Nodes are placed
+ * by --fx (a share of the width) and --r (a tree row).
+ */
+.mf-field {
+  --title-h: 48px;
+  --row-h: 58px;
+  --slot: calc(100cqw * 0.43 / var(--leaves));
+  --box-w: clamp(28px, calc(var(--slot) - 6px), 52px);
+  --box-h: 36px;
+  position: relative;
+  height: calc(var(--title-h) + var(--rows) * var(--row-h));
+}
+.mf-title,
+.mf-empty {
+  position: absolute;
+  left: 0;
+  margin: 0;
+  transform: translateX(calc(var(--fx) * 100cqw - 50%));
+  text-align: center;
+  white-space: nowrap;
+}
+.mf-title {
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font: 600 13px/1.3 var(--font-sans);
+}
+.mf-name {
+  font: 700 14px var(--font-mono);
+}
+.mf-sub {
+  font: 600 12px/1.3 var(--font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.mf-empty {
+  top: calc(var(--title-h) + (var(--row-h) - 22px) / 2);
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--text-muted);
+}
+.mf-edges {
+  position: absolute;
+  top: var(--title-h);
+  left: 0;
+  width: 100%;
+  height: calc(var(--rows) * var(--row-h));
+  overflow: visible;
+}
+.mf-edges line {
+  stroke: var(--border-strong);
+  stroke-width: 2;
+}
+.mf-node {
+  position: absolute;
+  top: var(--title-h);
+  left: 0;
+  transform: translate(
+    calc(var(--fx) * 100cqw - var(--box-w) / 2),
+    calc(var(--r) * var(--row-h) + (var(--row-h) - var(--box-h)) / 2)
+  );
+  transition: transform var(--dur-move) var(--ease-out);
+}
+.mf-node.is-loose .cache-box {
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+}
+.mf-num {
+  font: 700 clamp(12px, calc(var(--box-w) * 0.34), 17px) / 1 var(--font-mono);
+}
+.cache-node.state-found .mf-num {
+  color: inherit;
+}
+/* A word on the node's top edge, e.g. "new" or "x". */
+.mf-note {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg);
+  font: 600 12px/1.4 var(--font-sans);
+  white-space: nowrap;
+}
+/* What findMedian returns, in its own row so it never crowds the trees. */
+.mf-median {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 38px;
+  margin: 0;
+}
+.mf-median-value {
+  display: grid;
+  place-items: center;
+  min-width: 4rem;
+  height: 38px;
+  padding: 0 10px;
+  border: 2px dashed var(--st-compare);
+  border-radius: var(--radius-sm);
+  font: 700 17px var(--font-mono);
+  transition: border-color var(--dur-fast), background-color var(--dur-fast);
+}
+.mf-median.is-answer .mf-median-value {
+  border-style: solid;
+  border-color: var(--st-found);
+  background: var(--st-found);
+  color: var(--on-accent);
+}
+.mf-median-hint {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+/* The sorted row: chips slide to their rank; brackets mark lo's and hi's halves. */
+.mf-sorted {
+  container-type: inline-size;
+  min-width: 0;
+}
+.mf-strip {
+  --chip: min(48px, calc(100cqw / var(--most)));
+  --box-w: calc(var(--chip) - 4px);
+  --box-h: 34px;
+  position: relative;
+  height: calc(var(--box-h) + 24px);
+}
+.mf-chip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translateX(calc(var(--i) * var(--chip)));
+  transition: transform var(--dur-move) var(--ease-out);
+}
+.mf-chip .mf-num {
+  font-size: 13px;
+}
+.mf-half {
+  position: absolute;
+  top: calc(var(--box-h) + 4px);
+  left: calc(var(--from) * var(--chip));
+  width: calc(var(--span) * var(--chip) - 4px);
+  border-top: 2px solid var(--border-strong);
+  font: 700 12px/18px var(--font-mono);
+  text-align: center;
+  color: var(--text-muted);
+  animation: cache-in var(--dur-move) var(--ease-out);
+}
+/* Narrow stages: the label goes above the row, so a long stream still fits. */
+@container (max-width: 520px) {
+  .mf-sorted-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .mf-sorted-row .cache-label {
+    flex-direction: row;
+    gap: 6px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
