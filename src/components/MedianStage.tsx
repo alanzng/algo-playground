@@ -1,43 +1,14 @@
 import type { CSSProperties } from 'react';
 import type { CellState, MedianView } from '../core/types';
-import { STATE_MARK } from './Legend';
 import { CallTape } from './CacheParts';
-
-/** Horizontal share of the field: lo's tree, the hand column between, hi's tree. */
-const LO: [number, number] = [0, 0.43];
-const HI: [number, number] = [0.57, 1];
-const HAND = 0.5;
-
-/** Where heap index i sits: x as a share of the field's width, y as a tree row. */
-function place(i: number, [start, end]: [number, number]) {
-  const row = Math.floor(Math.log2(i + 1));
-  const across = i - (2 ** row - 1);
-  return { fx: start + ((across + 0.5) / 2 ** row) * (end - start), row };
-}
+import { HeapTrees } from './HeapTrees';
 
 /**
- * The two heaps as trees side by side, lo (max-heap) on the left and hi
- * (min-heap) on the right, roots on top. A number popped from one heap waits
- * in the hand column between them. Every number is keyed by id in one field,
- * so it slides when a sift moves it or it crosses to the other heap. Below,
- * the same numbers in sorted order, with the two halves marked when lo and hi
- * split them cleanly.
+ * The call tape, the two heaps, then the same numbers in sorted order, with
+ * the two halves marked when lo and hi split them cleanly, and the median.
  */
 export function MedianStage({ view }: { view: MedianView }) {
   const { tape, current, lo, hi, loose, median, states, notes, rows, most } = view;
-
-  const nodes = [
-    ...lo.map((it, i) => ({ ...it, ...place(i, LO) })),
-    ...hi.map((it, i) => ({ ...it, ...place(i, HI) })),
-    ...(loose ? [{ ...loose, fx: HAND, row: 0 }] : []),
-  ].sort((a, b) => a.id - b.id); // a stable DOM order, so a move never re-inserts a node
-
-  const edges = (name: string, size: number, side: [number, number]) =>
-    Array.from({ length: Math.max(0, size - 1) }, (_, k) => ({
-      key: `${name}${k + 1}`,
-      child: place(k + 1, side),
-      parent: place(k >> 1, side),
-    }));
 
   // Sorted row. Ties put lo's numbers first, so when every number in lo is
   // ≤ every number in hi, lo's are exactly the first len(lo): the halves.
@@ -61,59 +32,7 @@ export function MedianStage({ view }: { view: MedianView }) {
     <div className="cache-stage" role="img" aria-label={aria}>
       <CallTape tape={tape} current={current} />
 
-      <div className="mf-area" aria-hidden="true">
-        <div className="mf-field" style={{ '--rows': rows, '--leaves': 2 ** (rows - 1) } as CSSProperties}>
-          <p className="mf-title" style={{ '--fx': (LO[0] + LO[1]) / 2 } as CSSProperties}>
-            <span>
-              <span className="mf-name">lo</span> · max-heap
-            </span>
-            <span className="mf-sub">smaller half</span>
-          </p>
-          <p className="mf-title" style={{ '--fx': HAND } as CSSProperties}>
-            <span className="mf-sub">in hand</span>
-          </p>
-          <p className="mf-title" style={{ '--fx': (HI[0] + HI[1]) / 2 } as CSSProperties}>
-            <span>
-              <span className="mf-name">hi</span> · min-heap
-            </span>
-            <span className="mf-sub">larger half</span>
-          </p>
-
-          <svg className="mf-edges" viewBox={`0 0 100 ${rows}`} preserveAspectRatio="none">
-            {[...edges('lo', lo.length, LO), ...edges('hi', hi.length, HI)].map(({ key, child, parent }) => (
-              <line
-                key={key}
-                x1={parent.fx * 100}
-                y1={parent.row + 0.5}
-                x2={child.fx * 100}
-                y2={child.row + 0.5}
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
-          </svg>
-          {!lo.length && <p className="mf-empty" style={{ '--fx': (LO[0] + LO[1]) / 2 } as CSSProperties}>empty</p>}
-          {!hi.length && <p className="mf-empty" style={{ '--fx': (HI[0] + HI[1]) / 2 } as CSSProperties}>empty</p>}
-
-          {nodes.map((n) => {
-            const state: CellState = states[`n${n.id}`] ?? 'default';
-            const mark = STATE_MARK[state as keyof typeof STATE_MARK];
-            const note = notes[`n${n.id}`];
-            return (
-              <div
-                key={n.id}
-                className={`mf-node cache-node state-${state}${loose?.id === n.id ? ' is-loose' : ''}`}
-                style={{ '--fx': n.fx, '--r': n.row } as CSSProperties}
-              >
-                <div className="cache-box">
-                  {mark && <span className="array-mark">{mark}</span>}
-                  <span className="mf-num">{n.value}</span>
-                </div>
-                {note && <span className="mf-note">{note}</span>}
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      <HeapTrees lo={lo} hi={hi} loose={loose} states={states} notes={notes} rows={rows} />
 
       <div className="cache-row mf-sorted-row" aria-hidden="true">
         <span className="cache-label">
@@ -126,7 +45,7 @@ export function MedianStage({ view }: { view: MedianView }) {
               return (
                 <div key={it.id} className={`mf-chip cache-node state-${state}`} style={{ '--i': i } as CSSProperties}>
                   <div className="cache-box">
-                    <span className="mf-num">{it.value}</span>
+                    <span className="heap-num">{it.value}</span>
                   </div>
                 </div>
               );

@@ -13,6 +13,7 @@ import { StorageStage } from './StorageStage';
 import { LruStage } from './LruStage';
 import { LfuStage } from './LfuStage';
 import { MedianStage } from './MedianStage';
+import { WindowMedianStage } from './WindowMedianStage';
 import { CodePanel } from './CodePanel';
 import { Controls } from './Controls';
 import { InputForm } from './InputForm';
@@ -140,8 +141,10 @@ export function AlgorithmPage({ algo }: { algo: Algorithm }) {
               <LruStage view={step.view} />
             ) : step.view.kind === 'lfu' ? (
               <LfuStage view={step.view} />
-            ) : (
+            ) : step.view.kind === 'median' ? (
               <MedianStage view={step.view} />
+            ) : (
+              <WindowMedianStage view={step.view} />
             )}
           </div>
 
