@@ -2702,57 +2702,73 @@ kbd {
   }
 }
 
-/* ---------- Find Median from Data Stream: two heaps ---------- */
-.mf-area {
+/* ---------- Two heaps as trees (Find Median, Sliding Window Median) ---------- */
+.heap-area {
   container-type: inline-size;
   min-width: 0;
 }
 /*
- * Titles on top, then `rows` tree rows. lo's tree takes the left 43% of the
- * width, hi's the right 43%, and the hand column the middle. Nodes are placed
- * by --fx (a share of the width) and --r (a tree row).
+ * Side by side: titles on top, then `rows` tree rows. lo's tree takes the left
+ * 43% of the width, hi's the right 43%, the hand column the middle. A node is
+ * placed by --fx (a share of the width) and --r (a tree row).
+ *
+ * Stacked (four-row trees on a narrow stage): lo's title and tree, the hand
+ * row, then hi's title and tree, each tree full width. A node is placed by
+ * --sx, and --t titles plus --sr rows down.
  */
-.mf-field {
+.heap-field {
   --title-h: 48px;
   --row-h: 58px;
-  --slot: calc(100cqw * 0.43 / var(--leaves));
+  --share: 0.43;
+  --slot: calc(100cqw * var(--share) / var(--leaves));
   --box-w: clamp(28px, calc(var(--slot) - 6px), 52px);
   --box-h: 36px;
   position: relative;
   height: calc(var(--title-h) + var(--rows) * var(--row-h));
 }
-.mf-title,
-.mf-empty {
+.heap-title,
+.heap-empty {
   position: absolute;
+  top: 0;
   left: 0;
   margin: 0;
-  transform: translateX(calc(var(--fx) * 100cqw - 50%));
   text-align: center;
   white-space: nowrap;
+  transform: translate(calc(var(--at) * 100cqw - 50%), var(--top, 0px));
 }
-.mf-title {
-  top: 0;
+.heap-title {
   display: flex;
   flex-direction: column;
   align-items: center;
   font: 600 13px/1.3 var(--font-sans);
 }
-.mf-name {
+.heap-title--lo,
+.heap-empty--lo {
+  --at: 0.215;
+}
+.heap-title--hand {
+  --at: 0.5;
+}
+.heap-title--hi,
+.heap-empty--hi {
+  --at: 0.785;
+}
+.heap-name {
   font: 700 14px var(--font-mono);
 }
-.mf-sub {
+.heap-sub {
   font: 600 12px/1.3 var(--font-sans);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
-.mf-empty {
-  top: calc(var(--title-h) + (var(--row-h) - 22px) / 2);
+.heap-empty {
+  --top: calc(var(--title-h) + (var(--row-h) - 22px) / 2);
   font-size: 14px;
   line-height: 22px;
   color: var(--text-muted);
 }
-.mf-edges {
+.heap-edges {
   position: absolute;
   top: var(--title-h);
   left: 0;
@@ -2760,31 +2776,38 @@ kbd {
   height: calc(var(--rows) * var(--row-h));
   overflow: visible;
 }
-.mf-edges line {
+.heap-edges--stack-lo,
+.heap-edges--stack-hi {
+  display: none;
+}
+.heap-edges line {
   stroke: var(--border-strong);
   stroke-width: 2;
 }
-.mf-node {
+.heap-node {
+  --x: var(--fx);
+  --y: calc(var(--title-h) + var(--r) * var(--row-h));
   position: absolute;
-  top: var(--title-h);
+  top: 0;
   left: 0;
-  transform: translate(
-    calc(var(--fx) * 100cqw - var(--box-w) / 2),
-    calc(var(--r) * var(--row-h) + (var(--row-h) - var(--box-h)) / 2)
-  );
+  transform: translate(calc(var(--x) * 100cqw - var(--box-w) / 2), calc(var(--y) + (var(--row-h) - var(--box-h)) / 2));
   transition: transform var(--dur-move) var(--ease-out);
 }
-.mf-node.is-loose .cache-box {
+.heap-node.is-loose .cache-box {
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
 }
-.mf-num {
+.heap-num {
   font: 700 clamp(12px, calc(var(--box-w) * 0.34), 17px) / 1 var(--font-mono);
 }
-.cache-node.state-found .mf-num {
+.cache-node.state-found .heap-num {
   color: inherit;
 }
-/* A word on the node's top edge, e.g. "new" or "x". */
-.mf-note {
+/* A number to be deleted later: struck through, on top of its state's look. */
+.heap-node.is-dead .heap-num {
+  text-decoration: line-through 2px;
+}
+/* A word on the node's top edge, e.g. "x". */
+.heap-note {
   position: absolute;
   top: -10px;
   left: 50%;
@@ -2795,6 +2818,43 @@ kbd {
   font: 600 12px/1.4 var(--font-sans);
   white-space: nowrap;
 }
+@container (max-width: 640px) {
+  .heap-field.is-deep {
+    --share: 1;
+    height: calc(2 * var(--title-h) + (2 * var(--rows) + 1) * var(--row-h));
+  }
+  .heap-field.is-deep .heap-node {
+    --x: var(--sx);
+    --y: calc(var(--t) * var(--title-h) + var(--sr) * var(--row-h));
+  }
+  .heap-field.is-deep .heap-title--lo,
+  .heap-field.is-deep .heap-title--hi,
+  .heap-field.is-deep .heap-empty {
+    --at: 0.5;
+  }
+  .heap-field.is-deep .heap-title--hand {
+    --at: 0.2;
+    --top: calc(var(--title-h) + var(--rows) * var(--row-h) + (var(--row-h) - 16px) / 2);
+  }
+  .heap-field.is-deep .heap-title--hi {
+    --top: calc(var(--title-h) + (var(--rows) + 1) * var(--row-h));
+  }
+  .heap-field.is-deep .heap-empty--hi {
+    --top: calc(2 * var(--title-h) + (var(--rows) + 1) * var(--row-h) + (var(--row-h) - 22px) / 2);
+  }
+  .heap-field.is-deep .heap-edges--wide {
+    display: none;
+  }
+  .heap-field.is-deep .heap-edges--stack-lo,
+  .heap-field.is-deep .heap-edges--stack-hi {
+    display: block;
+  }
+  .heap-field.is-deep .heap-edges--stack-hi {
+    top: calc(2 * var(--title-h) + (var(--rows) + 1) * var(--row-h));
+  }
+}
+
+/* ---------- Find Median from Data Stream ---------- */
 /* What findMedian returns, in its own row so it never crowds the trees. */
 .mf-median {
   display: flex;
@@ -2844,7 +2904,7 @@ kbd {
   transform: translateX(calc(var(--i) * var(--chip)));
   transition: transform var(--dur-move) var(--ease-out);
 }
-.mf-chip .mf-num {
+.mf-chip .heap-num {
   font-size: 13px;
 }
 .mf-half {

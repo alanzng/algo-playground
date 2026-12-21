@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { medianFinder, parseStream, pyFloat, type StreamOp } from './medianFinder';
+import { medianFinder, parseStream, type StreamOp } from './medianFinder';
+import { pyFloat } from './heapq';
 import { makeRng } from '../core/random';
 import type { MedianView, Step } from '../core/types';
 

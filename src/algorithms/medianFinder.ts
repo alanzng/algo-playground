@@ -1,5 +1,6 @@
 import type { Algorithm, CellState, MedianView, Step } from '../core/types';
 import { InputError } from '../core/parse';
+import { depth, heapq, pyFloat, treeRows, type Item } from './heapq';
 
 /** One call on a MedianFinder: add a number, or ask for the median so far. */
 export type StreamOp = { name: 'add'; num: number } | { name: 'median' };
@@ -49,8 +50,6 @@ const LINE = {
   returnEven: 19,
 };
 
-/** Python's repr of a float: 2.0, 1.5, -0.5. */
-export const pyFloat = (v: number) => (Number.isInteger(v) ? `${v}.0` : String(v));
 
 const callLabel = (op: StreamOp) => (op.name === 'add' ? `addNum(${op.num})` : 'findMedian()');
 const levels = (n: number) => (n === 1 ? 'level' : 'levels');
@@ -140,65 +139,6 @@ export function parseStream(text: string): StreamOp[] {
   return ops;
 }
 
-// ---------- heapq, item by item ----------
-
-interface Item {
-  id: number;
-  value: number;
-}
-
-/**
- * Python's heapq on items ordered by `key` (lo stores -num, so its key is
- * -value). Same moves as CPython's, so the lists match real Python's.
- */
-function heapq(key: (it: Item) => number) {
-  const lt = (a: Item, b: Item) => key(a) < key(b);
-  /** Move h[pos] up towards `start` while it beats its parent; return where it stops. */
-  const siftdown = (h: Item[], start: number, pos: number) => {
-    const item = h[pos];
-    while (pos > start) {
-      const parent = (pos - 1) >> 1;
-      if (!lt(item, h[parent])) break;
-      h[pos] = h[parent];
-      pos = parent;
-    }
-    h[pos] = item;
-    return pos;
-  };
-  /** CPython's _siftup: send h[pos] down the smaller-child path to a leaf, then back up. */
-  const siftup = (h: Item[], pos: number) => {
-    const start = pos;
-    const item = h[pos];
-    let child = 2 * pos + 1;
-    while (child < h.length) {
-      const right = child + 1;
-      if (right < h.length && !lt(h[child], h[right])) child = right;
-      h[pos] = h[child];
-      pos = child;
-      child = 2 * pos + 1;
-    }
-    h[pos] = item;
-    siftdown(h, start, pos);
-  };
-  return {
-    /** heappush; returns the index the item settles at. */
-    push(h: Item[], item: Item) {
-      h.push(item);
-      return siftdown(h, 0, h.length - 1);
-    },
-    pop(h: Item[]): Item {
-      const last = h.pop()!;
-      if (!h.length) return last;
-      const top = h[0];
-      h[0] = last;
-      siftup(h, 0);
-      return top;
-    },
-  };
-}
-
-const depth = (i: number) => Math.floor(Math.log2(i + 1));
-const rows = (n: number) => (n === 0 ? 0 : depth(n - 1) + 1);
 
 interface Frame {
   states?: Record<string, CellState>;
@@ -261,7 +201,7 @@ export const medianFinder: Algorithm<StreamOp[]> = {
     const list = (h: Item[], sign: 1 | -1) => `[${h.map((it) => (sign < 0 ? neg(it.value) : String(it.value))).join(', ')}]`;
 
     const push = (line: number, caption: string, f: Frame = {}) => {
-      mostRows = Math.max(mostRows, rows(lo.length), rows(hi.length));
+      mostRows = Math.max(mostRows, treeRows(lo.length), treeRows(hi.length));
       steps.push({
         view: {
           kind: 'median',
