@@ -2806,6 +2806,10 @@ kbd {
 .heap-node.is-dead .heap-num {
   text-decoration: line-through 2px;
 }
+/* Dim boxes are see-through elsewhere; here an edge would cross the number. */
+.heap-node.state-dim .cache-box {
+  background: var(--surface);
+}
 /* A word on the node's top edge, e.g. "x". */
 .heap-note {
   position: absolute;
@@ -2821,7 +2825,7 @@ kbd {
 @container (max-width: 640px) {
   .heap-field.is-deep {
     --share: 1;
-    height: calc(2 * var(--title-h) + (2 * var(--rows) + 1) * var(--row-h));
+    height: calc(2 * var(--title-h) + (var(--rows-lo) + 1 + var(--rows-hi)) * var(--row-h));
   }
   .heap-field.is-deep .heap-node {
     --x: var(--sx);
@@ -2834,13 +2838,13 @@ kbd {
   }
   .heap-field.is-deep .heap-title--hand {
     --at: 0.2;
-    --top: calc(var(--title-h) + var(--rows) * var(--row-h) + (var(--row-h) - 16px) / 2);
+    --top: calc(var(--title-h) + var(--rows-lo) * var(--row-h) + (var(--row-h) - 16px) / 2);
   }
   .heap-field.is-deep .heap-title--hi {
-    --top: calc(var(--title-h) + (var(--rows) + 1) * var(--row-h));
+    --top: calc(var(--title-h) + (var(--rows-lo) + 1) * var(--row-h));
   }
   .heap-field.is-deep .heap-empty--hi {
-    --top: calc(2 * var(--title-h) + (var(--rows) + 1) * var(--row-h) + (var(--row-h) - 22px) / 2);
+    --top: calc(2 * var(--title-h) + (var(--rows-lo) + 1) * var(--row-h) + (var(--row-h) - 22px) / 2);
   }
   .heap-field.is-deep .heap-edges--wide {
     display: none;
@@ -2849,8 +2853,12 @@ kbd {
   .heap-field.is-deep .heap-edges--stack-hi {
     display: block;
   }
+  .heap-field.is-deep .heap-edges--stack-lo {
+    height: calc(var(--rows-lo) * var(--row-h));
+  }
   .heap-field.is-deep .heap-edges--stack-hi {
-    top: calc(2 * var(--title-h) + (var(--rows) + 1) * var(--row-h));
+    top: calc(2 * var(--title-h) + (var(--rows-lo) + 1) * var(--row-h));
+    height: calc(var(--rows-hi) * var(--row-h));
   }
 }
 
@@ -2928,6 +2936,62 @@ kbd {
     flex-direction: row;
     gap: 6px;
   }
+}
+
+/* ---------- Sliding Window Median ---------- */
+.wm-array {
+  container-type: inline-size;
+  min-width: 0;
+}
+/* The number leaving the window: muted, like its dead copy in the heap. */
+.pointer--out {
+  color: var(--text-muted);
+}
+.wm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wm-dead {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  height: 34px;
+  padding: 0 10px;
+  border: 2px dotted var(--border-strong);
+  border-radius: var(--radius-sm);
+  line-height: 30px;
+  animation: cache-in var(--dur-move) var(--ease-out);
+}
+.wm-dead-value {
+  font: 700 15px var(--font-mono);
+  text-decoration: line-through 2px;
+  color: var(--text-muted);
+}
+.wm-dead-count {
+  font: 600 13px var(--font-mono);
+}
+.wm-none {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+/* Every result slot is drawn from the start, so the row keeps its height. */
+.wm-res {
+  --box-w: 60px;
+  --box-h: 34px;
+}
+.wm-res .heap-num {
+  font-size: 14px;
+}
+.wm-res.is-empty .cache-box {
+  border-style: dashed;
+  border-color: var(--border);
+  background: transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {

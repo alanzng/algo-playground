@@ -48,7 +48,9 @@ function Edges({ size, side, rows, className }: { size: number; side: [number, n
  * keyed by id in one field, so it slides when a sift moves it or it crosses
  * over. Four-row trees on a narrow stage stack instead: lo, the hand row, hi.
  *
- * `rows` is fixed per run, so the field keeps one height while stepping.
+ * `rows` is fixed per run, so the field keeps one height while stepping:
+ * the most rows either heap needs. Stacked, each tree takes only its own
+ * most, `stackRows`, when one heap stays much smaller than the other.
  * State and note keys are 'n<id>'. Numbers in `dead` are struck through.
  */
 export function HeapTrees({
@@ -58,6 +60,7 @@ export function HeapTrees({
   states,
   notes,
   rows,
+  stackRows = { lo: rows, hi: rows },
   dead,
 }: {
   lo: HeapItem[];
@@ -66,6 +69,7 @@ export function HeapTrees({
   states: Partial<Record<string, CellState>>;
   notes: Partial<Record<string, string>>;
   rows: number;
+  stackRows?: { lo: number; hi: number };
   dead?: number[];
 }) {
   const nodes = [
@@ -77,16 +81,23 @@ export function HeapTrees({
     ...hi.map((it, i) => {
       const wide = place(i, HI);
       const stack = place(i, FULL);
-      return { ...it, fx: wide.x, r: wide.row, sx: stack.x, t: 2, sr: rows + 1 + stack.row };
+      return { ...it, fx: wide.x, r: wide.row, sx: stack.x, t: 2, sr: stackRows.lo + 1 + stack.row };
     }),
-    ...(loose ? [{ ...loose, fx: HAND, r: 0, sx: HAND, t: 1, sr: rows }] : []),
+    ...(loose ? [{ ...loose, fx: HAND, r: 0, sx: HAND, t: 1, sr: stackRows.lo }] : []),
   ].sort((a, b) => a.id - b.id); // a stable DOM order, so a move never re-inserts a node
 
   return (
     <div className="heap-area" aria-hidden="true">
       <div
         className={`heap-field${rows >= 4 ? ' is-deep' : ''}`}
-        style={{ '--rows': rows, '--leaves': 2 ** (rows - 1) } as CSSProperties}
+        style={
+          {
+            '--rows': rows,
+            '--rows-lo': stackRows.lo,
+            '--rows-hi': stackRows.hi,
+            '--leaves': 2 ** (rows - 1),
+          } as CSSProperties
+        }
       >
         <p className="heap-title heap-title--lo">
           <span>
@@ -106,8 +117,8 @@ export function HeapTrees({
 
         <Edges size={lo.length} side={LO} rows={rows} className="heap-edges--wide" />
         <Edges size={hi.length} side={HI} rows={rows} className="heap-edges--wide" />
-        <Edges size={lo.length} side={FULL} rows={rows} className="heap-edges--stack-lo" />
-        <Edges size={hi.length} side={FULL} rows={rows} className="heap-edges--stack-hi" />
+        <Edges size={lo.length} side={FULL} rows={stackRows.lo} className="heap-edges--stack-lo" />
+        <Edges size={hi.length} side={FULL} rows={stackRows.hi} className="heap-edges--stack-hi" />
         {!lo.length && <p className="heap-empty heap-empty--lo">empty</p>}
         {!hi.length && <p className="heap-empty heap-empty--hi">empty</p>}
 

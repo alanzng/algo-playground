@@ -260,7 +260,49 @@ export interface MedianView {
   most: number;
 }
 
-export type View = ArrayView | GridView | TableView | SlotsView | DoorsView | BloomView | StorageView | LruView | LfuView | MedianView;
+/**
+ * Sliding Window Median: the array with its window, the two heaps (dead
+ * numbers still inside them), the dead counts, and the medians so far.
+ */
+export interface WindowMedianView {
+  kind: 'window-median';
+  nums: number[];
+  k: number;
+  /** Pointers under the array, e.g. out and x while the window slides. */
+  pointers: Pointer[];
+  /** Heaps in heapq list order, real values; `id` is the number's index in nums. */
+  lo: { id: number; value: number }[];
+  hi: { id: number; value: number }[];
+  /** A number popped and not yet pushed: moving across, or just deleted. */
+  loose?: { id: number; value: number };
+  /** Ids of numbers marked dead and still in a heap. */
+  dead: number[];
+  /** dead's nonzero counts, in Python dict order. */
+  pending: { value: number; count: number }[];
+  /** Medians so far, as Python prints them. */
+  result: string[];
+  /** Keys: 'a<i>' an array cell, 'n<id>' a heap number, 'r<j>' a result. */
+  states: Partial<Record<string, CellState>>;
+  /** Same keys as `states`. */
+  notes: Partial<Record<string, string>>;
+  /** Most tree rows either heap needs in this run (at least 2), so the stage keeps one height. */
+  rows: number;
+  /** Most tree rows each heap needs in this run, for when the trees stack. */
+  stackRows: { lo: number; hi: number };
+}
+
+export type View =
+  | ArrayView
+  | GridView
+  | TableView
+  | SlotsView
+  | DoorsView
+  | BloomView
+  | StorageView
+  | LruView
+  | LfuView
+  | MedianView
+  | WindowMedianView;
 
 export interface Step {
   view: View;
