@@ -18,9 +18,10 @@ import { lruCache } from './lruCache';
 import { lfuCache } from './lfuCache';
 import { medianFinder } from './medianFinder';
 import { slidingWindowMedian } from './slidingWindowMedian';
+import { ipo } from './ipo';
 
 /** Add a new algorithm here and it shows up in the sidebar and home page. */
-export const algorithms = [binarySearch, twoPointers, slidingWindow, bubbleSort, insertionSort, mergeSort, quickSort, bfsGrid, dfsIslands, houseRobber, lcs, birthdayParadox, montyHall, bloomFilter, btreeVsLsm, lruCache, lfuCache, medianFinder, slidingWindowMedian] as Algorithm[];
+export const algorithms = [binarySearch, twoPointers, slidingWindow, bubbleSort, insertionSort, mergeSort, quickSort, bfsGrid, dfsIslands, houseRobber, lcs, birthdayParadox, montyHall, bloomFilter, btreeVsLsm, lruCache, lfuCache, medianFinder, slidingWindowMedian, ipo] as Algorithm[];
 
 export const categories = ['Searching', 'Arrays', 'Sorting', 'Graphs', 'Dynamic Programming', 'Probability', 'Databases', 'Design'] as const;
 

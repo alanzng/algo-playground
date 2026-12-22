@@ -291,7 +291,41 @@ export interface WindowMedianView {
   stackRows: { lo: number; hi: number };
 }
 
+/**
+ * IPO: every project's capital and profit, the capital line, locked (a
+ * min-heap by capital) and ready (a max-heap by profit), and the projects
+ * finished so far. Projects are named by their index: P0, P1, ...
+ */
+export interface IpoView {
+  kind: 'ipo';
+  k: number;
+  capital: number[];
+  profits: number[];
+  w: number;
+  /** The capital line's right end: the most capital needed or reached in the run. */
+  scale: number;
+  /** The round running now, from 1; 0 before the first. */
+  round: number;
+  /** Project ids in heapq list order. */
+  locked: number[];
+  ready: number[];
+  /** A project popped from locked and not yet pushed into ready. */
+  loose?: number;
+  /** Finished projects, in order. */
+  done: number[];
+  /** Profit just added to w. */
+  gain?: number;
+  /** Keys: 'n<id>' for a project, in the table, the heaps and the finished row. */
+  states: Partial<Record<string, CellState>>;
+  notes: Partial<Record<string, string>>;
+  /** Most tree rows either heap needs in this run (at least 2), so the stage keeps one height. */
+  rows: number;
+  /** Most tree rows each heap needs in this run, for when the trees stack. */
+  stackRows: { locked: number; ready: number };
+}
+
 export type View =
+  | IpoView
   | ArrayView
   | GridView
   | TableView
