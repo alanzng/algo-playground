@@ -2742,15 +2742,15 @@ kbd {
   align-items: center;
   font: 600 13px/1.3 var(--font-sans);
 }
-.heap-title--lo,
-.heap-empty--lo {
+.heap-title--left,
+.heap-empty--left {
   --at: 0.215;
 }
 .heap-title--hand {
   --at: 0.5;
 }
-.heap-title--hi,
-.heap-empty--hi {
+.heap-title--right,
+.heap-empty--right {
   --at: 0.785;
 }
 .heap-name {
@@ -2776,8 +2776,8 @@ kbd {
   height: calc(var(--rows) * var(--row-h));
   overflow: visible;
 }
-.heap-edges--stack-lo,
-.heap-edges--stack-hi {
+.heap-edges--stack-left,
+.heap-edges--stack-right {
   display: none;
 }
 .heap-edges line {
@@ -2800,6 +2800,18 @@ kbd {
   font: 700 clamp(12px, calc(var(--box-w) * 0.34), 17px) / 1 var(--font-mono);
 }
 .cache-node.state-found .heap-num {
+  color: inherit;
+}
+/* Two-line nodes: the heap's key, then a smaller name under it. */
+.heap-field.is-two-line {
+  --box-h: 46px;
+  --row-h: 66px;
+}
+.heap-num-sub {
+  font: 600 11px/1.2 var(--font-mono);
+  color: var(--text-muted);
+}
+.cache-node.state-found .heap-num-sub {
   color: inherit;
 }
 /* A number to be deleted later: struck through, on top of its state's look. */
@@ -2825,40 +2837,40 @@ kbd {
 @container (max-width: 640px) {
   .heap-field.is-deep {
     --share: 1;
-    height: calc(2 * var(--title-h) + (var(--rows-lo) + 1 + var(--rows-hi)) * var(--row-h));
+    height: calc(2 * var(--title-h) + (var(--rows-left) + 1 + var(--rows-right)) * var(--row-h));
   }
   .heap-field.is-deep .heap-node {
     --x: var(--sx);
     --y: calc(var(--t) * var(--title-h) + var(--sr) * var(--row-h));
   }
-  .heap-field.is-deep .heap-title--lo,
-  .heap-field.is-deep .heap-title--hi,
+  .heap-field.is-deep .heap-title--left,
+  .heap-field.is-deep .heap-title--right,
   .heap-field.is-deep .heap-empty {
     --at: 0.5;
   }
   .heap-field.is-deep .heap-title--hand {
     --at: 0.2;
-    --top: calc(var(--title-h) + var(--rows-lo) * var(--row-h) + (var(--row-h) - 16px) / 2);
+    --top: calc(var(--title-h) + var(--rows-left) * var(--row-h) + (var(--row-h) - 16px) / 2);
   }
-  .heap-field.is-deep .heap-title--hi {
-    --top: calc(var(--title-h) + (var(--rows-lo) + 1) * var(--row-h));
+  .heap-field.is-deep .heap-title--right {
+    --top: calc(var(--title-h) + (var(--rows-left) + 1) * var(--row-h));
   }
-  .heap-field.is-deep .heap-empty--hi {
-    --top: calc(2 * var(--title-h) + (var(--rows-lo) + 1) * var(--row-h) + (var(--row-h) - 22px) / 2);
+  .heap-field.is-deep .heap-empty--right {
+    --top: calc(2 * var(--title-h) + (var(--rows-left) + 1) * var(--row-h) + (var(--row-h) - 22px) / 2);
   }
   .heap-field.is-deep .heap-edges--wide {
     display: none;
   }
-  .heap-field.is-deep .heap-edges--stack-lo,
-  .heap-field.is-deep .heap-edges--stack-hi {
+  .heap-field.is-deep .heap-edges--stack-left,
+  .heap-field.is-deep .heap-edges--stack-right {
     display: block;
   }
-  .heap-field.is-deep .heap-edges--stack-lo {
-    height: calc(var(--rows-lo) * var(--row-h));
+  .heap-field.is-deep .heap-edges--stack-left {
+    height: calc(var(--rows-left) * var(--row-h));
   }
-  .heap-field.is-deep .heap-edges--stack-hi {
-    top: calc(2 * var(--title-h) + (var(--rows-lo) + 1) * var(--row-h));
-    height: calc(var(--rows-hi) * var(--row-h));
+  .heap-field.is-deep .heap-edges--stack-right {
+    top: calc(2 * var(--title-h) + (var(--rows-left) + 1) * var(--row-h));
+    height: calc(var(--rows-right) * var(--row-h));
   }
 }
 

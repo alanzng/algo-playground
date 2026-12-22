@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { CellState, MedianView } from '../core/types';
 import { CallTape } from './CacheParts';
-import { HeapTrees } from './HeapTrees';
+import { HeapTrees, halves } from './HeapTrees';
 
 /**
  * The call tape, the two heaps, then the same numbers in sorted order, with
@@ -32,7 +32,7 @@ export function MedianStage({ view }: { view: MedianView }) {
     <div className="cache-stage" role="img" aria-label={aria}>
       <CallTape tape={tape} current={current} />
 
-      <HeapTrees lo={lo} hi={hi} loose={loose} states={states} notes={notes} rows={rows} />
+      <HeapTrees {...halves(lo, hi)} loose={loose} states={states} notes={notes} rows={rows} />
 
       <div className="cache-row mf-sorted-row" aria-hidden="true">
         <span className="cache-label">
