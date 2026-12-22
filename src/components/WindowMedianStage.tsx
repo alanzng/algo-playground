@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { ArrayView, CellState, WindowMedianView } from '../core/types';
 import { ArrayStage } from './ArrayStage';
-import { HeapTrees } from './HeapTrees';
+import { HeapTrees, halves } from './HeapTrees';
 import { STATE_MARK } from './Legend';
 
 /**
@@ -40,7 +40,15 @@ export function WindowMedianStage({ view }: { view: WindowMedianView }) {
         </div>
       </div>
 
-      <HeapTrees lo={lo} hi={hi} loose={loose} states={states} notes={notes} rows={rows} stackRows={stackRows} dead={dead} />
+      <HeapTrees
+        {...halves(lo, hi)}
+        loose={loose}
+        states={states}
+        notes={notes}
+        rows={rows}
+        stackRows={{ left: stackRows.lo, right: stackRows.hi }}
+        dead={dead}
+      />
 
       <div className="cache-row wm-row" aria-hidden="true">
         <span className="cache-label">

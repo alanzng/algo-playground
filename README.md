@@ -33,6 +33,7 @@ You control the pace: step forward and back, scrub, or press play. You can also 
 | Design    | LFU Cache (Hash Map + Frequency Buckets) | O(1) per get / put |
 | Design    | Find Median from Data Stream (Two Heaps) | O(log n) per addNum, O(1) per findMedian |
 | Design    | Sliding Window Median (Two Heaps + Lazy Deletion) | O(n log n) |
+| Design    | IPO (Two Heaps, Greedy) | O((n + k) log n) |
 
 ## Run it
 
